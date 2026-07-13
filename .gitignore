@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.deepeval/
+.deepeval_cache.json
+.env
+*.onnx
+.cache/
+fastembed_cache/

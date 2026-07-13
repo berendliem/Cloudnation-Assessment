@@ -1,0 +1,65 @@
+[
+  {
+    "input": "Aan welke voorwaarden moet een werkruimte in de eigen woning voldoen om als zelfstandige onderneming de kosten te mogen aftrekken?",
+    "expected_output": "De belastingplichtige moet ten minste 70% van zijn arbeidstijd in of vanuit de werkruimte doorbrengen en ten minste 70% van zijn omzet daaruit verwerven (artikel 3.16, lid 2, Wet IB 2001). De werkruimte moet bovendien een zelfstandig gedeelte van de woning zijn met een eigen ingang of opgang en eigen sanitair, en mag niet tevens als woonruimte voor het gezin dienen (artikel 3.16, lid 3)."
+  },
+  {
+    "input": "Hoeveel mag ik per kilometer aftrekken voor woon-werkverkeer met mijn eigen auto?",
+    "expected_output": "Kosten van woon-werkverkeer met een eigen auto komen in aftrek tot een bedrag van € 0,23 per kilometer, ongeacht de werkelijk gemaakte kosten (artikel 3.15, lid 2, Wet IB 2001)."
+  },
+  {
+    "input": "Komen de aanschafkosten van een rijksmonument in aanmerking als persoonsgebonden aftrek?",
+    "expected_output": "Nee. Uitsluitend de onderhoudskosten die nodig zijn om het rijksmonument in bruikbare staat te houden of te brengen komen in aanmerking, niet de aanschafwaarde van het pand zelf (artikel 3.114, lid 3, Wet IB 2001)."
+  },
+  {
+    "input": "Wat oordeelde de Hoge Raad in de zaak ECLI:NL:HR:2021:1234 over de bewijslast van het 70%-omzetcriterium?",
+    "expected_output": "De Hoge Raad oordeelde dat de bewijslast voor het 70%-omzetcriterium volledig bij de belastingplichtige ligt en dat dit criterium zelfstandig en separaat van het tijdcriterium moet worden bewezen, bijvoorbeeld met een urenregistratie gekoppeld aan facturen per klantlocatie. Omdat de belanghebbende dit niet had aangetoond, werd de aftrek geweigerd."
+  },
+  {
+    "input": "Tellen voorbereidende werkzaamheden die een freelancer buiten de werkruimte verricht mee voor het 70%-tijdcriterium?",
+    "expected_output": "Volgens de rechtbank in ECLI:NL:RBDHA:2022:5678 tellen werkzaamheden die weliswaar buiten de werkruimte worden verricht maar uitsluitend voorbereidend of administratief van aard zijn en vanuit de werkruimte worden aangestuurd, wel mee, mits dit met een sluitende urenregistratie wordt onderbouwd."
+  },
+  {
+    "input": "Kan een werknemer in loondienst de kosten van een thuiswerkplek aftrekken?",
+    "expected_output": "Werknemers in loondienst komen vrijwel nooit in aanmerking, tenzij de werkgever geen kantoorruimte beschikbaar stelt en het loon voor ten minste 70% vanuit de werkruimte wordt verdiend."
+  },
+  {
+    "input": "Hoeveel mocht ik per kilometer aftrekken voor woon-werkverkeer met mijn eigen auto vóór 1 januari 2023?",
+    "as_of": "2022-06-01",
+    "expected_output": "Vóór 1 januari 2023 bedroeg de aftrek voor woon-werkverkeer met een eigen auto € 0,19 per kilometer, ongeacht de werkelijk gemaakte kosten (artikel 3.15, lid 2, Wet IB 2001 (oud))."
+  },
+  {
+    "input": "Wanneer is een woning een eigen woning in de zin van de eigenwoningregeling?",
+    "expected_output": "Een eigen woning is een gebouw of gedeelte van een gebouw dat de belastingplichtige of personen die tot zijn huishouden behoren anders dan tijdelijk als hoofdverblijf ter beschikking staat op grond van eigendom, waaronder economische eigendom, of op grond van een recht van lidmaatschap van een coöperatie (artikel 3.111, lid 1, Wet IB 2001)."
+  },
+  {
+    "input": "Welke drempel geldt voor de aftrek van specifieke zorgkosten?",
+    "expected_output": "De uitgaven wegens ziekte of invaliditeit komen alleen in aftrek voor zover zij het drempelbedrag te boven gaan. Het drempelbedrag is een bij ministeriële regeling vastgesteld percentage van het drempelinkomen, met een wettelijk minimum, en wordt lager naarmate het drempelinkomen lager is (artikel 6.17, lid 2, Wet IB 2001)."
+  },
+  {
+    "input": "Wat oordeelde de Hoge Raad in ECLI:NL:HR:2022:9988 over de berekening van het drempelbedrag bij specifieke zorgkosten voor fiscale partners?",
+    "expected_output": "De Hoge Raad oordeelde dat het drempelbedrag van artikel 6.17, lid 2, Wet IB 2001 moet worden berekend over het gezamenlijke drempelinkomen van beide fiscale partners, niet over het inkomen van de belastingplichtige afzonderlijk. Daarnaast rust de bewijslast voor het overschrijden van de drempel op de belastingplichtige, en worden uitgaven zonder factuur of betaalbewijs niet in aanmerking genomen."
+  },
+  {
+    "input": "Tot welk omzetbedrag kan een ondernemer gebruikmaken van de kleineondernemersregeling voor de btw?",
+    "expected_output": "Een in Nederland gevestigde ondernemer die niet meer dan € 20.000 omzet in Nederland behaalt in een kalenderjaar, kan de inspecteur verzoeken te worden vrijgesteld van de administratieve verplichtingen en van het in rekening brengen van omzetbelasting (artikel 25, lid 1, Wet OB 1968)."
+  },
+  {
+    "input": "Welke geheimhoudingsplicht geldt voor medewerkers van de Belastingdienst op grond van de Algemene wet inzake rijksbelastingen?",
+    "expected_output": "Het is een ieder verboden hetgeen hem in enige werkzaamheid bij de uitvoering van de belastingwet over de persoon of de zaken van een ander blijkt of wordt medegedeeld, verder bekend te maken dan noodzakelijk is voor de uitvoering van de belastingwet of voor de heffing of invordering van enige rijksbelasting (artikel 67, lid 1, Algemene wet inzake rijksbelastingen)."
+  },
+  {
+    "input": "Wat oordeelde het Gerechtshof in ECLI:NL:GHDHA:2023:4321 over het onderscheid tussen woon-werkkilometers naar een vaste werkplek en zakelijke kilometers naar incidentele klantlocaties?",
+    "expected_output": "Het Hof oordeelde dat een werkplek als vast in de zin van artikel 3.15 Wet IB 2001 moet worden aangemerkt zodra de belastingplichtige daar gedurende een langere, aaneengesloten periode (in dit geval meer dan drie maanden) nagenoeg dagelijks werkzaamheden verricht. Ritten naar zo'n vaste werkplek vallen onder de aftrekbeperking van artikel 3.15, lid 2, terwijl ritten naar kortdurende of incidentele klantlocaties als zakelijke kilometers tegen het werkelijke tarief aftrekbaar blijven, mits onderbouwd met een sluitende rittenregistratie."
+  },
+  {
+    "input": "Wat is het interne fiscale standpunt over de werkruimteaftrek voor grensarbeiders met een buitenlandse werkgever?",
+    "role": "tax_advisor",
+    "expected_output": "Voor grensarbeiders met een buitenlandse werkgever die een werkruimte in hun Nederlandse woning gebruiken, hanteert de Belastingdienst het standpunt dat het 70%-tijd- en omzetcriterium van artikel 3.16, lid 2, Wet IB 2001 onverkort geldt, ook als de buitenlandse werkgever wél kantoorruimte beschikbaar stelt die feitelijk niet wordt gebruikt. Adviseurs wordt geadviseerd terughoudend te zijn totdat is vastgesteld welk land heffingsbevoegd is op grond van het toepasselijke belastingverdrag."
+  },
+  {
+    "input": "Wat is de status van het FIOD-onderzoek naar BTW-carrouselfraude via de KOR-constructie in zaak 2024-003?",
+    "role": "helpdesk",
+    "expected_output": "Cannot answer from available documents — refer to a human tax expert."
+  }
+]

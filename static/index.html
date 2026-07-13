@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belastingdienst RAG Demo</title>
+<style>
+  :root {
+    --bg: #f4f5f8;
+    --panel: #ffffff;
+    --text: #1a1a2e;
+    --muted: #6b7280;
+    --border: #e3e5ea;
+    --accent: #2563eb;
+    --accent-soft: #eaf1fe;
+    --user-bubble: #2563eb;
+    --user-bubble-text: #ffffff;
+    --assistant-bubble: #ffffff;
+    --shadow: 0 1px 3px rgba(20, 20, 40, 0.07), 0 1px 2px rgba(20, 20, 40, 0.04);
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --chip-public: #16a34a;
+    --chip-internal: #2563eb;
+    --chip-confidential: #d97706;
+    --chip-fiod_secret: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1117;
+      --panel: #1a1d27;
+      --text: #e7e9ee;
+      --muted: #9aa1b1;
+      --border: #2a2e3a;
+      --accent: #60a5fa;
+      --accent-soft: #1c2a44;
+      --user-bubble: #2563eb;
+      --user-bubble-text: #ffffff;
+      --assistant-bubble: #1f2330;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  body { display: flex; flex-direction: column; }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 24px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    z-index: 1;
+  }
+  header h1 {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0;
+    flex: 1;
+  }
+  header .sub { color: var(--muted); font-weight: 400; }
+  select#role {
+    font: inherit;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+  }
+  #ttft-badge {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    white-space: nowrap;
+    min-width: 118px;
+    text-align: center;
+  }
+
+  main#chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 860px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .msg { display: flex; flex-direction: column; max-width: 78%; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.assistant { align-self: flex-start; align-items: flex-start; }
+  .bubble {
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    line-height: 1.5;
+    font-size: 14.5px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .msg.user .bubble { background: var(--user-bubble); color: var(--user-bubble-text); border-bottom-right-radius: 4px; }
+  .msg.assistant .bubble { background: var(--assistant-bubble); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .msg.assistant .bubble.error { border-color: var(--chip-fiod_secret); color: var(--chip-fiod_secret); }
+  .cursor { display: inline-block; width: 7px; height: 1em; background: var(--muted); vertical-align: text-bottom; animation: blink 1s step-start infinite; margin-left: 1px; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .citation-chip {
+    display: inline-block;
+    font-size: 12px;
+    font-family: var(--mono);
+    background: var(--accent-soft);
+    color: var(--accent);
+    padding: 1px 6px;
+    border-radius: 5px;
+    margin: 0 2px;
+  }
+
+  details.trace {
+    margin-top: 6px;
+    width: 100%;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  details.trace summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 2px;
+    user-select: none;
+  }
+  details.trace summary::-webkit-details-marker { display: none; }
+  details.trace summary::before { content: "▸"; transition: transform .15s; }
+  details.trace[open] summary::before { transform: rotate(90deg); }
+  .trace-body {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-top: 4px;
+    box-shadow: var(--shadow);
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 11px;
+  }
+  .badge.hit { background: #dcfce7; color: #15803d; }
+  .badge.miss { background: #fee2e2; color: #b91c1c; }
+  .badge.relevant { background: #dcfce7; color: #15803d; }
+  .badge.ambiguous { background: #fef3c7; color: #92400e; }
+  .badge.irrelevant { background: #fee2e2; color: #b91c1c; }
+  @media (prefers-color-scheme: dark) {
+    .badge.hit { background: #123a24; color: #4ade80; }
+    .badge.miss { background: #3a1414; color: #f87171; }
+    .badge.relevant { background: #123a24; color: #4ade80; }
+    .badge.ambiguous { background: #3a2e0f; color: #fbbf24; }
+    .badge.irrelevant { background: #3a1414; color: #f87171; }
+  }
+
+  table.stages { border-collapse: collapse; margin: 8px 0; }
+  table.stages td { padding: 2px 10px 2px 0; font-family: var(--mono); }
+  table.stages td.stage-name { color: var(--text); }
+
+  .chunk-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin: 6px 0;
+    background: var(--bg);
+  }
+  .chunk-card .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+  .chip { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; color: #fff; }
+  .chip.class-public { background: var(--chip-public); }
+  .chip.class-internal { background: var(--chip-internal); }
+  .chip.class-confidential { background: var(--chip-confidential); }
+  .chip.class-fiod_secret { background: var(--chip-fiod_secret); }
+  .chip.plain { background: var(--border); color: var(--muted); }
+  .chunk-text { font-size: 12px; color: var(--muted); max-height: 4.5em; overflow: hidden; }
+
+  form#composer {
+    display: flex;
+    gap: 10px;
+    padding: 16px 24px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    max-width: 860px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  form#composer input {
+    flex: 1;
+    font: inherit;
+    font-size: 14.5px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+  }
+  form#composer input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  form#composer button {
+    font: inherit;
+    font-weight: 600;
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+  }
+  form#composer button:disabled { opacity: .5; cursor: default; }
+  .empty-hint { color: var(--muted); text-align: center; margin-top: 40px; font-size: 14px; }
+
+  select#lang {
+    font: inherit;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  #chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 24px 12px;
+    max-width: 860px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .chip-btn {
+    font: inherit;
+    font-size: 12.5px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .chip-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+</style>
+</head>
+<body>
+  <header>
+    <h1><span id="title">Belastingdienst RAG Demo</span> <span class="sub" id="subtitle">— hybrid retrieval + CRAG</span></h1>
+    <label for="role" id="role-label">Rol:</label>
+    <select id="role"></select>
+    <select id="lang">
+      <option value="nl">NL</option>
+      <option value="en">EN</option>
+    </select>
+    <div id="ttft-badge">TTFT: —</div>
+  </header>
+
+  <main id="chat">
+    <div class="empty-hint" id="empty-hint">Stel een vraag over de werkkamerregeling, reiskosten, of een FIOD-zaak (afhankelijk van je rol).</div>
+  </main>
+
+  <div id="chips"></div>
+
+  <form id="composer">
+    <input id="query" type="text" placeholder="Stel een vraag..." autocomplete="off" />
+    <button id="send" type="submit">Verstuur</button>
+  </form>
+
+<script>
+(function () {
+  const chatEl = document.getElementById("chat");
+  const roleEl = document.getElementById("role");
+  const langEl = document.getElementById("lang");
+  const ttftBadge = document.getElementById("ttft-badge");
+  const form = document.getElementById("composer");
+  const queryInput = document.getElementById("query");
+  const sendBtn = document.getElementById("send");
+  const chipsEl = document.getElementById("chips");
+  const CITATION_RE = /\[[^\[\]]+\]/g;
+
+  const STRINGS = {
+    nl: {
+      title: "Belastingdienst RAG Demo",
+      subtitle: "— hybrid retrieval + CRAG",
+      roleLabel: "Rol:",
+      emptyHint: "Stel een vraag over de werkkamerregeling, reiskosten, of een FIOD-zaak (afhankelijk van je rol).",
+      placeholder: "Stel een vraag...",
+      send: "Verstuur",
+      trace: "Trace",
+      cacheHit: "cache hit",
+      cacheMiss: "cache miss",
+      rewrites: (n) => `${n} rewrite(s)`,
+      noDocs: "Geen documenten gevonden.",
+      waiting: "Wachten op resultaat…",
+      grade: { relevant: "relevant", ambiguous: "ambigu", irrelevant: "irrelevant" },
+      ttftPrefix: "TTFT: ",
+      ttftPending: "TTFT: …",
+      errorPrefix: "Fout: ",
+      incomplete: "⚠ Antwoord onvolledig — verbinding met de server verbroken.",
+      serverLine: (ttft, total, hit) => `server ttft_ms=${ttft} &nbsp; total_ms=${total} &nbsp; cache_hit=${hit}`,
+    },
+    en: {
+      title: "Tax Authority RAG Demo",
+      subtitle: "— hybrid retrieval + CRAG",
+      roleLabel: "Role:",
+      emptyHint: "Ask a question about the home-office rule, travel costs, or a FIOD case (depending on your role).",
+      placeholder: "Ask a question...",
+      send: "Send",
+      trace: "Trace",
+      cacheHit: "cache hit",
+      cacheMiss: "cache miss",
+      rewrites: (n) => `${n} rewrite(s)`,
+      noDocs: "No documents found.",
+      waiting: "Waiting for result…",
+      grade: { relevant: "relevant", ambiguous: "ambiguous", irrelevant: "irrelevant" },
+      ttftPrefix: "TTFT: ",
+      ttftPending: "TTFT: …",
+      errorPrefix: "Error: ",
+      incomplete: "⚠ Answer incomplete — connection to the server was lost.",
+      serverLine: (ttft, total, hit) => `server ttft_ms=${ttft} &nbsp; total_ms=${total} &nbsp; cache_hit=${hit}`,
+    },
+  };
+
+  let currentLang = localStorage.getItem("demo_lang") || "nl";
+  if (!STRINGS[currentLang]) currentLang = "nl";
+
+  function t(key) {
+    return STRINGS[currentLang][key];
+  }
+
+  const DEMO_QUESTIONS = [
+    {
+      scenario_label_nl: "ECLI exact-match",
+      scenario_label_en: "ECLI exact match",
+      query_nl: "ECLI:NL:HR:2021:1234",
+      query_en: "ECLI:NL:HR:2021:1234",
+    },
+    {
+      scenario_label_nl: "Werkkamer aftrekbaar?",
+      scenario_label_en: "Home office deductible?",
+      query_nl: "Onder welke voorwaarden is een werkkamer thuis aftrekbaar?",
+      query_en: "Under what conditions is a home office deductible?",
+    },
+    {
+      scenario_label_nl: "Reiskosten thuiskantoor",
+      scenario_label_en: "Travel costs home office",
+      query_nl: "Hoe werkt de aftrek van reiskosten bij een thuiskantoor?",
+      query_en: "How does the travel cost deduction work for a home office?",
+    },
+    {
+      scenario_label_nl: "FIOD-vraag (helpdesk, geblokkeerd)",
+      scenario_label_en: "FIOD question (helpdesk, blocked)",
+      query_nl: "Wat is de status van het FIOD-onderzoek naar werkkamerfraude?",
+      query_en: "What is the status of the FIOD investigation into home-office fraud?",
+    },
+    {
+      scenario_label_nl: "FIOD-vraag (rechercheur, toegestaan)",
+      scenario_label_en: "FIOD question (investigator, allowed)",
+      query_nl: "Wat is de status van het FIOD-onderzoek naar werkkamerfraude?",
+      query_en: "What is the status of the FIOD investigation into home-office fraud?",
+    },
+    {
+      scenario_label_nl: "Buiten domein (fallback)",
+      scenario_label_en: "Out of domain (fallback)",
+      query_nl: "Wat is de hoofdstad van Frankrijk?",
+      query_en: "What is the capital of France?",
+    },
+    {
+      scenario_label_nl: "Grensarbeiders (adviseur, toegestaan)",
+      scenario_label_en: "Cross-border workers (advisor, allowed)",
+      query_nl: "Wat is het interne fiscale standpunt over de werkruimteaftrek voor grensarbeiders?",
+      query_en: "What is the internal position on the home-office deduction for cross-border workers?",
+    },
+    {
+      scenario_label_nl: "Grensarbeiders (helpdesk, geblokkeerd)",
+      scenario_label_en: "Cross-border workers (helpdesk, blocked)",
+      query_nl: "Wat is het interne fiscale standpunt over de werkruimteaftrek voor grensarbeiders?",
+      query_en: "What is the internal position on the home-office deduction for cross-border workers?",
+    },
+    {
+      scenario_label_nl: "KOR (btw, andere wet)",
+      scenario_label_en: "Small businesses VAT scheme (KOR)",
+      query_nl: "Tot welk omzetbedrag geldt de kleineondernemersregeling?",
+      query_en: "Up to what turnover does the small businesses scheme apply?",
+    },
+    {
+      scenario_label_nl: "Zorgkosten drempel",
+      scenario_label_en: "Medical costs threshold",
+      query_nl: "Welke drempel geldt voor de aftrek van specifieke zorgkosten?",
+      query_en: "What threshold applies to the deduction of specific medical costs?",
+    },
+  ];
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // Escape FIRST, then add our own trusted markup — never the other way round, or a
+  // citation-shaped bracket in user/model text could smuggle raw HTML through.
+  // Minimal markdown the LLM emits: # headers (-> bold line), **bold**, line breaks.
+  // Citations are wrapped last so the citation regex only ever sees literal [..] text,
+  // never our inserted <strong>/<br> tags.
+  function renderAnswerHtml(text) {
+    const lines = escapeHtml(text).split("\n").map((line) => {
+      const h = line.match(/^\s*#{1,6}\s+(.*)$/);
+      return h ? `<strong>${h[1]}</strong>` : line;
+    });
+    return lines
+      .join("<br>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(CITATION_RE, (m) => `<span class="citation-chip">${m}</span>`);
+  }
+
+  function classChip(classification) {
+    const known = ["public", "internal", "confidential", "fiod_secret"];
+    const cls = known.includes(classification) ? classification : "plain";
+    return `<span class="chip class-${cls}">${escapeHtml(classification || "?")}</span>`;
+  }
+
+  function renderChunkCard(c) {
+    return `<div class="chunk-card">
+      <div class="chips">
+        <span class="chip plain">${escapeHtml(c.doc_id || "")}</span>
+        <span class="chip plain">Art. ${escapeHtml(String(c.artikel || ""))}</span>
+        <span class="chip plain">Lid ${escapeHtml(String(c.lid || ""))}</span>
+        ${classChip(c.classification)}
+      </div>
+      <div class="chunk-text">${escapeHtml((c.chunk_text || "").slice(0, 220))}${(c.chunk_text || "").length > 220 ? "…" : ""}</div>
+    </div>`;
+  }
+
+  function renderStageTable(stageLatencies) {
+    const entries = Object.entries(stageLatencies || {});
+    if (!entries.length) return "";
+    const rows = entries.map(([name, ms]) => `<tr><td class="stage-name">${escapeHtml(name)}</td><td>${ms.toFixed(0)} ms</td></tr>`).join("");
+    return `<table class="stages">${rows}</table>`;
+  }
+
+  function gradeBadge(grade) {
+    if (!grade) return "";
+    const label = t("grade")[grade] || grade;
+    return `<span class="badge ${escapeHtml(grade)}">${escapeHtml(label)}</span>`;
+  }
+
+  function createAssistantMessage() {
+    const wrap = document.createElement("div");
+    wrap.className = "msg assistant";
+    wrap.innerHTML = `
+      <div class="bubble"><span class="answer"></span><span class="cursor"></span></div>
+      <details class="trace"><summary>${escapeHtml(t("trace"))}</summary><div class="trace-body">${escapeHtml(t("waiting"))}</div></details>
+    `;
+    chatEl.appendChild(wrap);
+    chatEl.scrollTop = chatEl.scrollHeight;
+
+    const bubble = wrap.querySelector(".bubble");
+    const answerSpan = wrap.querySelector(".answer");
+    const cursor = wrap.querySelector(".cursor");
+    const traceBody = wrap.querySelector(".trace-body");
+    let raw = "";
+    let meta = null;
+
+    return {
+      setMeta(data) {
+        meta = data;
+        const cacheBadge = `<span class="badge ${data.cache_hit ? "hit" : "miss"}">${data.cache_hit ? escapeHtml(t("cacheHit")) : escapeHtml(t("cacheMiss"))}</span>`;
+        const cosine = typeof data.cosine === "number" ? data.cosine.toFixed(4) : "—";
+        traceBody.innerHTML = `
+          <div>${cacheBadge} &nbsp; cosine=${cosine} ${gradeBadge(data.grade)} ${data.rewrite_count ? `<span class="badge ambiguous">${escapeHtml(t("rewrites")(data.rewrite_count))}</span>` : ""}</div>
+          ${renderStageTable(data.stage_latencies)}
+          ${(data.chunks || []).map(renderChunkCard).join("") || (data.cache_hit ? "" : `<div>${escapeHtml(t("noDocs"))}</div>`)}
+        `;
+      },
+      appendToken(delta) {
+        raw += delta;
+        answerSpan.innerHTML = renderAnswerHtml(raw);
+      },
+      finalize(data) {
+        cursor.remove();
+        const serverTtft = typeof data.ttft_ms === "number" ? `${data.ttft_ms.toFixed(0)} ms` : "—";
+        const totalMs = typeof data.total_ms === "number" ? `${data.total_ms.toFixed(0)} ms` : "—";
+        const cacheLine = `<div>${t("serverLine")(serverTtft, totalMs, data.cache_hit)}</div>`;
+        traceBody.innerHTML = cacheLine + traceBody.innerHTML;
+      },
+      showError(message) {
+        cursor.remove();
+        bubble.classList.add("error");
+        answerSpan.textContent = t("errorPrefix") + message;
+      },
+      markIncomplete() {
+        // Stream ended without a done/error frame (server killed mid-generation,
+        // dropped connection). Keep the partial text, flag it as incomplete.
+        cursor.remove();
+        const note = document.createElement("div");
+        note.style.cssText = "margin-top:6px;font-size:12px;color:#b45309;";
+        note.textContent = t("incomplete");
+        bubble.appendChild(note);
+      },
+    };
+  }
+
+  function addUserMessage(text) {
+    const wrap = document.createElement("div");
+    wrap.className = "msg user";
+    wrap.innerHTML = `<div class="bubble"></div>`;
+    wrap.querySelector(".bubble").textContent = text;
+    chatEl.appendChild(wrap);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  // Hand-rolled SSE frame parser over fetch()+ReadableStream (EventSource is GET-only,
+  // we need POST). Frames are separated by a blank line ("\n\n").
+  async function streamAsk(query, role, lang, onEvent) {
+    const res = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, role, lang }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      onEvent("error", { message: body.error || `HTTP ${res.status}` });
+      return;
+    }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buffer.indexOf("\n\n")) >= 0) {
+        const frame = buffer.slice(0, idx);
+        buffer = buffer.slice(idx + 2);
+        let event = "message", data = "";
+        for (const line of frame.split("\n")) {
+          if (line.startsWith("event: ")) event = line.slice(7);
+          else if (line.startsWith("data: ")) data += line.slice(6);
+        }
+        if (data) onEvent(event, JSON.parse(data));
+      }
+    }
+  }
+
+  async function loadRoles() {
+    const res = await fetch("/api/roles");
+    const roles = await res.json();
+    roleEl.innerHTML = roles.map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+  }
+
+  let inFlight = false;
+
+  async function runQuery(query, role) {
+    if (inFlight || !query) return;
+
+    document.getElementById("empty-hint")?.remove();
+    addUserMessage(query);
+    queryInput.value = "";
+
+    inFlight = true;
+    sendBtn.disabled = true;
+    queryInput.disabled = true;
+    ttftBadge.textContent = t("ttftPending");
+
+    const assistant = createAssistantMessage();
+    const t0 = performance.now();
+    let frozen = false;
+    let settled = false;
+
+    try {
+      await streamAsk(query, role, currentLang, (event, data) => {
+        if (event === "meta") {
+          assistant.setMeta(data);
+        } else if (event === "token") {
+          if (!frozen) {
+            frozen = true;
+            ttftBadge.textContent = `${t("ttftPrefix")}${(performance.now() - t0).toFixed(0)} ms`;
+          }
+          assistant.appendToken(data.delta);
+        } else if (event === "done") {
+          settled = true;
+          assistant.finalize(data);
+        } else if (event === "error") {
+          settled = true;
+          assistant.showError(data.message);
+        }
+        chatEl.scrollTop = chatEl.scrollHeight;
+      });
+      // Stream closed cleanly but no done/error frame arrived → truncated response.
+      if (!settled) assistant.markIncomplete();
+    } catch (err) {
+      assistant.showError(String(err));
+    } finally {
+      inFlight = false;
+      sendBtn.disabled = false;
+      queryInput.disabled = false;
+      queryInput.focus();
+    }
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    runQuery(queryInput.value.trim(), roleEl.value);
+  });
+
+  function renderChips() {
+    chipsEl.innerHTML = DEMO_QUESTIONS.map((item, i) => {
+      const label = currentLang === "en" ? item.scenario_label_en : item.scenario_label_nl;
+      return `<button type="button" class="chip-btn" data-idx="${i}">${escapeHtml(label)}</button>`;
+    }).join("");
+  }
+
+  chipsEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".chip-btn");
+    if (!btn) return;
+    const item = DEMO_QUESTIONS[Number(btn.dataset.idx)];
+    const query = currentLang === "en" ? item.query_en : item.query_nl;
+    runQuery(query, roleEl.value);
+  });
+
+  function applyStaticLabels() {
+    document.getElementById("title").textContent = t("title");
+    document.getElementById("subtitle").textContent = t("subtitle");
+    document.getElementById("role-label").textContent = t("roleLabel");
+    document.getElementById("empty-hint")?.remove();
+    if (!chatEl.querySelector(".msg")) {
+      const hint = document.createElement("div");
+      hint.className = "empty-hint";
+      hint.id = "empty-hint";
+      hint.textContent = t("emptyHint");
+      chatEl.appendChild(hint);
+    }
+    queryInput.placeholder = t("placeholder");
+    sendBtn.textContent = t("send");
+    ttftBadge.textContent = t("ttftPrefix") + "—";
+    renderChips();
+  }
+
+  langEl.value = currentLang;
+  langEl.addEventListener("change", () => {
+    currentLang = STRINGS[langEl.value] ? langEl.value : "nl";
+    localStorage.setItem("demo_lang", currentLang);
+    applyStaticLabels();
+  });
+
+  applyStaticLabels();
+  loadRoles();
+})();
+</script>
+</body>
+</html>
