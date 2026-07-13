@@ -88,8 +88,8 @@ demo.py                 5 CLI scenarios (plain print + perf_counter)
 app.py                  FastAPI web layer — serves static/index.html + SSE /api/ask (streaming, TTFT, trace)
 static/index.html       single-file chat UI (vanilla JS/CSS, no build step)
 eval.py                 M4c — DeepEval Faithfulness + Contextual Precision gate over golden_set.json
-golden_set.json         6 Q/A pairs grounded in corpus/
-corpus/                 10 synthetic Dutch tax documents (law articles, rulings, FIOD case files, FAQ)
+golden_set.json         15 Q/A pairs (incl. per-role slice) grounded in corpus/
+corpus/                 24 synthetic Dutch tax documents (law articles, rulings, FIOD case files, FAQ)
 docker-compose.yml      qdrant + redis:7-alpine, named volumes only
 .github/workflows/eval.yml   illustrative CI gate: eval.py must pass before deploy
 ARCHITECTURE.md         full 4-module design writeup, cross-referenced to code

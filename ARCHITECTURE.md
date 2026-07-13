@@ -39,12 +39,12 @@ referenced below live in a single place: `config.py`.
 
 **Chunking unit: 1 chunk = 1 Lid** (the smallest citable unit in Dutch tax
 law), with the parent Artikel heading injected into the chunk text so a
-chunk reads standalone (`ingest.py#flush_lid`, `ingest.py:70-92`). Front
+chunk reads standalone (`ingest.py#flush_lid`, `ingest.py:83-111`). Front
 matter (`doc_id`, `classification`, `roles_allowed`, `wet`, optional `ecli`)
 is parsed with plain `str.split(":", 1)` up to the first blank line
-(`ingest.py#_parse_front_matter`, `ingest.py:39-50`) — deliberately no
+(`ingest.py#_parse_front_matter`, `ingest.py:50-61`) — deliberately no
 PyYAML dependency for a 3-4 line key:value block. Markdown `#`/`##`/`###`
-headers map to document title / Artikel / Lid (`ingest.py:94-112`).
+headers map to document title / Artikel / Lid (`ingest.py:113-131`).
 
 Payload schema per point: `{doc_id, wet, artikel, lid, ecli, classification, roles_allowed, chunk_text, geldig_van, geldig_tot}`. Keyword payload indexes are created on
 `classification, roles_allowed, wet, artikel, ecli` (`config.py` —
@@ -59,7 +59,7 @@ has both fields and `retrieve.py`'s filter stays two plain range conditions
 rather than an `IsEmpty` branch. Values are converted to RFC3339
 (`ingest.py#_to_rfc3339`) and indexed as `PayloadSchemaType.DATETIME`
 (`ingest.py:run_ingest`) so `retrieve.rbac_filter`'s `geldig_van <= as_of <=
-geldig_tot` range conditions (`retrieve.py:62-79`) are O(log n) too.
+geldig_tot` range conditions (`retrieve.py:73-82`) are O(log n) too.
 `corpus/wet_ib2001_art3_114_oud.md` is a deliberately expired version
 (`geldig_tot: 2020-12-31`) of `wet_ib2001_art3_114.md`
 (`geldig_van: 2001-01-01`) demonstrating that a query at today's default
@@ -105,11 +105,11 @@ slower nightly re-index. Search-time `hnsw_ef=128` (`config.py` —
 
 ## Module 2 — Hybrid retrieval + reranking (`retrieve.py`)
 
-`hybrid_search()` (`retrieve.py:79-127`) issues one `query_points` call with
+`hybrid_search()` (`retrieve.py:91-143`) issues one `query_points` call with
 two `Prefetch` legs — dense (multilingual MiniLM, `config.DENSE_MODEL`,
 cosine, limit 50) and sparse (BM25, limit 50) — fused with
 `FusionQuery(fusion=Fusion.RRF)`
-(`retrieve.py:122`, `config.py` — `PREFETCH_LIMIT_DENSE/SPARSE=50`,
+(`retrieve.py:138`, `config.py` — `PREFETCH_LIMIT_DENSE/SPARSE=50`,
 `FUSED_LIMIT=8`).
 
 **Why RRF over a weighted alpha blend.** BM25 scores and cosine similarity
@@ -125,7 +125,7 @@ exactly this reason.
 
 The fused top 8 (`FUSED_LIMIT`) is reranked by a cross-encoder
 (`jinaai/jina-reranker-v2-base-multilingual` via fastembed
-`TextCrossEncoder`, `retrieve.py:130-138`) down to the **top 5**
+`TextCrossEncoder`, `retrieve.py:54-60,146`) down to the **top 5**
 (`RERANK_TOP_K`) that reach the LLM — first-stage retrieval optimizes
 recall cheaply over a wide net, reranking optimizes precision expensively
 over a narrow one. (Rerank-input was cut from 20 to 8 to shrink the CPU
@@ -141,9 +141,9 @@ but production would need a commercially-licensed multilingual
 cross-encoder (or a paid license) instead.
 
 **RBAC as a pre-retrieval filter (`retrieve.py#rbac_filter`,
-`retrieve.py:62-71`).** The same `Filter(must=[FieldCondition("classification", MatchAny(allowed))])` built from `config.RBAC_MAP` is passed into the dense
+`retrieve.py:63-83`).** The same `Filter(must=[FieldCondition("classification", MatchAny(allowed))])` built from `config.RBAC_MAP` is passed into the dense
 prefetch, the sparse prefetch, *and* the outer `query_points` call
-(`retrieve.py:104,118,123`). Qdrant applies payload filters during HNSW
+(`retrieve.py:120,134,139`). Qdrant applies payload filters during HNSW
 graph traversal, not after it returns candidates — a `fiod_secret` chunk is
 **structurally unreachable** for a `helpdesk` query; there is no
 post-processing step in application code that could be skipped, disabled,
@@ -171,33 +171,33 @@ RBAC for whatever role it's given, but a caller could simply claim to be
 ## Module 3 — Corrective RAG / agentic control (`crag_graph.py`)
 
 A `LangGraph` `StateGraph` over a plain `TypedDict` state
-(`crag_graph.py#CragState`, `crag_graph.py:26-36`) — no LangChain wrappers;
+(`crag_graph.py#CragState`, `crag_graph.py:36-52`) — no LangChain wrappers;
 every LLM call goes through the raw `anthropic` SDK
-(`crag_graph.py#_forced_tool_call`, `crag_graph.py:80-92`).
+(`crag_graph.py#_forced_tool_call`, `crag_graph.py:107-120`).
 
 1. **`transform_query`** (Haiku, `config.JUDGE_MODEL`) decomposes a
    possibly multi-part question into sub-questions and optionally drafts a
    HyDE passage, via a forced `tool_use` call (`DECOMPOSE_TOOL`,
-   `crag_graph.py:44-63`). The HyDE passage is applied **only to the dense
+   `crag_graph.py:72-91`). The HyDE passage is applied **only to the dense
    leg** of the first sub-question's retrieval
-   (`crag_graph.py#retrieve_node`, `crag_graph.py:112-116`,
+   (`crag_graph.py#retrieve_node`, `crag_graph.py:164-189`,
    `retrieve.py#hybrid_search` — `dense_query_override` param,
-   `retrieve.py:79-95`); the sparse (BM25) leg always searches the raw
+   `retrieve.py:95,110`); the sparse (BM25) leg always searches the raw
    query so exact statute numbers and ECLI ids still match verbatim — HyDE
    helps semantic recall but must never dilute exact-match precision.
 2. **`retrieve`** calls M2's `hybrid_search` + `rerank` per sub-question,
    merges candidates, and reranks the union against the *original* query
-   (`crag_graph.py:107-131`).
+   (`crag_graph.py:164-189`).
 3. **`grade`** (Haiku, forced `tool_use` JSON `{relevance, reason}` —
-   `GRADE_TOOL`, `crag_graph.py:65-76`) classifies the retrieved context as
+   `GRADE_TOOL`, `crag_graph.py:93-104`) classifies the retrieved context as
    `relevant | ambiguous | irrelevant`.
-4. Routing (`crag_graph.py#_route_after_grade`, `crag_graph.py:191-197`):
+4. Routing (`crag_graph.py#_route_after_grade`, `crag_graph.py:298-304`):
    `relevant` → **`generate`** (Sonnet, `config.GENERATION_MODEL`, answers
    *only* from the provided context, inline citations like
    `[Wet IB 2001, Art. 3.16, Lid 2]` built from payload metadata via
-   `retrieve.format_citation`, `crag_graph.py:150-167`); `ambiguous` →
+   `retrieve.format_citation`, `crag_graph.py:265-274`); `ambiguous` →
    **`rewrite_query`** then back to `retrieve` (capped at
-   `config.CRAG_MAX_REWRITES=1` retry, `crag_graph.py:170-184`);
+   `config.CRAG_MAX_REWRITES=1` retry, `crag_graph.py:277-291`);
    `irrelevant` or retries exhausted → **`fallback`**, which always returns
    `config.FALLBACK_MESSAGE` — "Cannot answer from available documents —
    refer to a human tax expert." A hard-coded, uneditable refusal string is
@@ -226,9 +226,9 @@ answer is never served from the 24h cache.
 
 **Semantic cache (`cache.py`).** Plain `redis:7-alpine`, no RediSearch —
 at toy/demo scale a linear cosine scan over a role's bucket is simpler and
-fast enough (`cache.py#lookup`, `cache.py:60-83`). Two lookup paths: an
+fast enough (`cache.py#lookup`, `cache.py:91-129`). Two lookup paths: an
 O(1) exact-key hit via `sha1(normalized_query)`
-(`cache.py#_exact_key`, `cache.py:43-45`) for verbatim repeats, and a
+(`cache.py#_exact_key`, `cache.py:52-54`) for verbatim repeats, and a
 semantic path comparing the query's dense embedding against every cached
 embedding **for that role only** — keys are `cache:{lang}:{role}:{as_of_seg}:...`
 (`cache.py:_exact_key`/`_bucket_key`) so a `tax_advisor`-tier cached answer can
@@ -267,7 +267,7 @@ eval gate runs.
 **CI eval gate (`eval.py`, `.github/workflows/eval.yml`).** DeepEval's
 `FaithfulnessMetric` and `ContextualPrecisionMetric` run against
 `golden_set.json` (15 items) using a **custom `DeepEvalBaseLLM` wrapper**
-around the `anthropic` SDK (`eval.py#AnthropicJudge`, `eval.py:21-48`) so
+around the `anthropic` SDK (`eval.py#AnthropicJudge`, `eval.py:21-76`) so
 grading uses Haiku, not an OpenAI key — chosen over Ragas specifically to
 avoid pulling in `langchain`/`datasets`/`langchain_openai` for a ~20-line
 wrapper. Gates: **faithfulness ≥ 0.8** (`config.FAITHFULNESS_THRESHOLD`) —

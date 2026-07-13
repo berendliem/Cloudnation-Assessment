@@ -1,0 +1,574 @@
+<title>Enterprise RAG Architecture — Technical Review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root{
+  --navy:#0B1F3A;
+  --navy-2:#14315C;
+  --gold:#C9A961;
+  --bg:#F7F7F4;
+  --text:#1A1A1A;
+  --muted:#5B6472;
+  --border:#E1E1DC;
+  --white:#FFFFFF;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#F7F7F4; --text:#1A1A1A; }
+}
+*{ margin:0; padding:0; box-sizing:border-box; }
+body{
+  font-family:'Segoe UI', Inter, -apple-system, sans-serif;
+  background: var(--navy);
+  color: var(--text);
+  overflow:hidden;
+}
+.slide-deck{ position:relative; width:100vw; height:100vh; overflow:hidden; }
+@media (min-width:769px){
+  .slide-deck{
+    max-width: calc(100vh * 16 / 9);
+    max-height: calc(100vw * 9 / 16);
+    margin:auto; position:absolute; inset:0;
+    box-shadow:0 0 60px rgba(0,0,0,0.5);
+  }
+}
+.slide{
+  position:absolute; width:100%; height:100%;
+  display:flex; flex-direction:column; justify-content:center; align-items:stretch;
+  padding:56px 72px;
+  opacity:0; visibility:hidden; transition:opacity .35s;
+  background:var(--bg);
+  overflow:hidden;
+}
+.slide.active{ opacity:1; visibility:visible; }
+.slide-content{ width:100%; max-width:100%; max-height:100%; display:flex; flex-direction:column; gap:14px; }
+
+/* dark section slides */
+.slide.dark{ background:var(--navy); color:#fff; }
+.slide.dark .eyebrow{ color:var(--gold); }
+.slide.dark .kicker{ color:rgba(255,255,255,.6); }
+
+.eyebrow{
+  font-size:13px; letter-spacing:2.5px; text-transform:uppercase;
+  color:var(--gold); font-weight:600;
+}
+h1{ font-size:clamp(28px,4.2vw,52px); font-weight:700; line-height:1.15; color:var(--navy); }
+.slide.dark h1{ color:#fff; }
+h2{ font-size:clamp(20px,2.6vw,30px); font-weight:700; color:var(--navy); border-bottom:3px solid var(--gold); padding-bottom:10px; margin-bottom:6px; display:inline-block; }
+.slide.dark h2{ color:#fff; }
+p{ font-size:clamp(14px,1.3vw,17px); color:var(--muted); line-height:1.55; }
+.slide.dark p{ color:rgba(255,255,255,.75); }
+.rule{ width:64px; height:4px; background:var(--gold); border-radius:2px; }
+
+/* title slide */
+.title-wrap{ display:flex; flex-direction:column; justify-content:center; align-items:flex-start; height:100%; gap:18px; }
+.title-wrap .subtitle{ font-size:clamp(15px,1.6vw,20px); color:rgba(255,255,255,.75); max-width:70%; }
+.title-meta{ position:absolute; bottom:56px; left:72px; right:72px; display:flex; justify-content:space-between; font-size:13px; color:rgba(255,255,255,.5); border-top:1px solid rgba(255,255,255,.15); padding-top:14px; }
+
+/* body layout helpers */
+.body-grid{ display:grid; grid-template-columns:1fr 1fr; gap:36px; flex:1; min-height:0; align-items:start; }
+.card{ background:var(--white); border:1px solid var(--border); border-radius:10px; padding:20px 22px; }
+.slide.dark .card{ background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.15); }
+.card h3{ font-size:15px; color:var(--navy); margin-bottom:6px; font-weight:700; }
+.slide.dark .card h3{ color:var(--gold); }
+.card p{ font-size:13.5px; }
+.code{ font-family:'Consolas','SF Mono',monospace; font-size:12px; color:var(--navy-2); background:#EEEEE8; padding:2px 6px; border-radius:4px; }
+.slide.dark .code{ background:rgba(255,255,255,.12); color:var(--gold); }
+
+ul.clean{ list-style:none; display:flex; flex-direction:column; gap:10px; }
+ul.clean li{ font-size:14.5px; color:var(--text); padding-left:18px; position:relative; }
+.slide.dark ul.clean li{ color:rgba(255,255,255,.85); }
+ul.clean li::before{ content:'—'; position:absolute; left:0; color:var(--gold); font-weight:700; }
+
+/* metric cards */
+.metrics-row{ display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+.metric-card{ background:var(--white); border:1px solid var(--border); border-radius:10px; padding:22px; text-align:center; }
+.metric-num{ font-size:clamp(28px,4vw,44px); font-weight:800; color:var(--navy); }
+.metric-num.gold{ color:#9C7A2E; }
+.metric-label{ font-size:12.5px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:4px; }
+
+/* diagram boxes (color-coded per reference diagram) */
+.diagram{ display:flex; flex-direction:column; align-items:center; gap:6px; flex:1; justify-content:center; }
+.d-box{ background:var(--white); border:1.5px solid var(--navy-2); border-radius:8px; padding:10px 14px; font-size:12.5px; font-weight:700; color:var(--navy); text-align:center; min-width:120px; }
+.d-box small{ display:block; font-weight:400; color:var(--muted); font-size:10.5px; margin-top:3px; }
+.d-box.blue{ background:#EAF3FC; border-color:#4A90D9; }
+.d-box.green{ background:#EDF7EF; border-color:#4C9F70; }
+.d-box.orange{ background:#FBF3E2; border-color:#D99A2B; }
+.d-box.purple{ background:#F1EDF9; border-color:#8B6FC0; }
+.d-box.red{ background:#FBEAEA; border-color:#D9534F; }
+.d-box.teal{ background:#E7F5F4; border-color:#3FA6A0; }
+.d-box.dashed{ border-style:dashed; }
+.d-arrow{ font-size:18px; color:var(--gold); text-align:center; }
+.d-cols{ display:flex; gap:26px; justify-content:center; align-items:flex-start; width:100%; }
+.d-col{ display:flex; flex-direction:column; align-items:center; gap:5px; flex:1; max-width:230px; }
+.d-col-label{ font-size:10px; color:var(--muted); text-align:center; line-height:1.3; }
+
+/* flow */
+.flow{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center; }
+.flow .step{ background:var(--white); border:1.5px solid var(--navy-2); border-radius:8px; padding:14px 16px; font-size:13px; font-weight:700; color:var(--navy); min-width:120px; text-align:center; }
+.flow .step.gold{ border-color:var(--gold); background:#FBF6EC; }
+.flow .step.red{ border-color:#A33; background:#FCEFEF; }
+.flow .arrow{ color:var(--gold); font-size:18px; }
+
+/* table */
+table.spec{ width:100%; border-collapse:collapse; font-size:13px; }
+table.spec th{ text-align:left; color:var(--white); background:var(--navy); padding:8px 10px; font-size:12px; text-transform:uppercase; letter-spacing:.5px; }
+table.spec td{ padding:8px 10px; border-bottom:1px solid var(--border); color:var(--text); }
+table.spec tr:nth-child(even) td{ background:#F1F1EC; }
+
+/* TTFT bar chart — self-contained, no external chart library */
+.ttft-chart{ display:flex; flex-direction:column; gap:11px; width:100%; }
+.ttft-row{ display:grid; grid-template-columns:150px 1fr 84px; align-items:center; gap:14px; }
+.ttft-label{ font-size:12.5px; font-weight:700; color:var(--navy); text-align:right; }
+.ttft-track{ position:relative; height:22px; background:#ECECE6; border-radius:5px; }
+.ttft-track::before{
+  content:''; position:absolute; inset:0;
+  background-image:repeating-linear-gradient(to right, var(--border) 0, var(--border) 1px, transparent 1px, transparent 20%);
+  border-radius:5px;
+}
+.ttft-bar{ position:absolute; top:2px; bottom:2px; border-radius:4px; background:linear-gradient(90deg,var(--gold),var(--navy-2)); }
+.ttft-range{ font-size:12px; color:var(--muted); font-weight:700; }
+.ttft-axis{ display:grid; grid-template-columns:150px 1fr 84px; font-size:10.5px; color:var(--muted); }
+.ttft-axis-ticks{ grid-column:2; display:flex; justify-content:space-between; padding-top:2px; }
+
+.chart-wrap{ width:100%; }
+
+.footer-tag{ position:absolute; bottom:16px; left:72px; font-size:11px; color:var(--muted); }
+.slide.dark .footer-tag{ color:rgba(255,255,255,.4); }
+
+/* nav */
+.progress-bar{ position:fixed; top:0; left:0; height:3px; background:var(--gold); transition:width .3s; z-index:1000; }
+.nav-controls{ position:fixed; bottom:22px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:16px; z-index:1000; }
+.nav-btn{ background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); color:#fff; width:36px; height:36px; border-radius:50%; cursor:pointer; font-size:16px; }
+.nav-btn:hover{ background:rgba(255,255,255,.25); }
+.slide-counter{ color:rgba(255,255,255,.75); font-size:13px; background:rgba(0,0,0,.4); padding:6px 12px; border-radius:20px; }
+.notes-btn{ background:var(--gold); border:none; color:var(--navy); font-weight:700; width:36px; height:36px; border-radius:50%; cursor:pointer; font-size:14px; }
+
+/* notes panel */
+.notes-panel{
+  position:fixed; left:0; right:0; bottom:0; max-height:38vh; overflow-y:auto;
+  background:rgba(11,31,58,.97); color:#fff; padding:22px 60px 80px;
+  transform:translateY(100%); transition:transform .3s; z-index:999;
+  font-size:14.5px; line-height:1.6; border-top:2px solid var(--gold);
+}
+.notes-panel.open{ transform:translateY(0); }
+.notes-panel .notes-label{ color:var(--gold); font-size:11px; letter-spacing:2px; text-transform:uppercase; font-weight:700; margin-bottom:8px; }
+
+@media (max-width:768px){
+  .slide{ padding:28px 22px; }
+  .body-grid{ grid-template-columns:1fr; }
+  .metrics-row{ grid-template-columns:1fr; }
+  .d-cols{ flex-direction:column; align-items:center; }
+  .ttft-row, .ttft-axis{ grid-template-columns:90px 1fr 60px; }
+}
+</style>
+
+<div class="progress-bar" id="progressBar"></div>
+
+<div class="slide-deck">
+
+  <!-- 1: TITLE -->
+  <div class="slide dark active">
+    <div class="title-wrap">
+      <span class="eyebrow">Technical Architecture Review</span>
+      <h1>Enterprise RAG for the<br>Dutch Tax Authority</h1>
+      <p class="subtitle">A Corrective-RAG system built on four modules — hierarchical ingestion, hybrid retrieval, agentic correction, and operational guardrails — with every design parameter traced back to a documented trade-off.</p>
+    </div>
+    <div class="title-meta"><span>Cloudnation Assessment</span><span>Architecture Deep-Dive · 15 sections</span></div>
+  </div>
+
+  <!-- 2: AGENDA -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Agenda</span>
+      <h1>How this review is structured</h1>
+      <div class="body-grid" style="grid-template-columns:1fr 1fr;">
+        <ul class="clean">
+          <li>System architecture at a glance</li>
+          <li>Step 1 — Semantic cache, scoped to role &amp; date</li>
+          <li>Step 2 — Corrective RAG control loop</li>
+          <li>Step 2 continued — zero-hallucination citation verification</li>
+          <li>Step 3 — Hybrid retrieval &amp; reranking</li>
+          <li>Step 3 continued — RBAC as a structural guarantee</li>
+        </ul>
+        <ul class="clean">
+          <li>Foundation — Ingestion &amp; hierarchical chunking</li>
+          <li>Foundation continued — temporal validity (as_of)</li>
+          <li>Foundation continued — vector database scale reasoning</li>
+          <li>Governance — RBAC leak test + CI evaluation gate</li>
+          <li>Performance — TTFT budget</li>
+          <li>Production hardening roadmap</li>
+          <li>Key takeaways</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-tag">Enterprise RAG Architecture Review</div>
+  </div>
+
+  <!-- 3: SYSTEM ARCHITECTURE -->
+  <div class="slide">
+    <div class="slide-content" style="height:100%;">
+      <span class="eyebrow">System Overview</span>
+      <h1 style="font-size:clamp(22px,3vw,34px);">One orchestrator, four responsibilities</h1>
+      <p style="max-width:640px;">The next six sections walk this diagram top-down: cache check, correction loop, retrieval — then the ingestion foundation underneath it all.</p>
+      <div class="diagram">
+        <div class="d-box blue">demo.py <small>5 CLI scenarios / orchestration entrypoint</small></div>
+        <div class="d-arrow">↓</div>
+        <div class="d-cols">
+          <div class="d-col">
+            <div class="d-box green">cache.py <small>M4a — role-scoped semantic cache</small></div>
+            <div class="d-arrow">⋮</div>
+            <div class="d-box red">Redis</div>
+          </div>
+          <div class="d-col">
+            <div class="d-box orange">crag_graph.py <small>M3 — CRAG / LangGraph control loop</small></div>
+            <div class="d-col-label">← results from retrieve.py<br>raw Anthropic SDK ↓ (Sonnet/Haiku)</div>
+            <div class="d-box blue">Anthropic API</div>
+          </div>
+          <div class="d-col">
+            <div class="d-box purple">retrieve.py <small>M2 — hybrid search + rerank</small></div>
+            <div class="d-arrow">↓</div>
+            <div class="d-box purple">Qdrant <small>dense + sparse, RBAC filter</small></div>
+            <div class="d-arrow">↓</div>
+            <div class="d-box teal">ingest.py <small>M1 — corpus chunker</small></div>
+            <div class="d-arrow">↓</div>
+            <div class="d-box dashed">corpus/*.md</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="footer-tag">All constants referenced in this deck live in a single place: config.py</div>
+  </div>
+
+  <!-- 4: STEP 1 — CACHE -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Step 1 — cache.py (Module 4a)</span>
+      <h2>Semantic cache, scoped to role</h2>
+      <div class="body-grid">
+        <div class="card">
+          <h3>Two lookup paths</h3>
+          <p>O(1) exact-key hit via <span class="code">sha1(normalized_query)</span> for verbatim repeats, and a semantic path comparing the query embedding against every cached embedding — for that role's bucket only. Keys are <span class="code">cache:{lang}:{role}:{as_of_seg}:...</span> — a tax_advisor answer can never serve a helpdesk query, and an answer cached under today's rules is never served for a historical <span class="code">as_of</span> date, or vice versa.</p>
+        </div>
+        <div class="card">
+          <h3>Cosine ≥ 0.97 — deliberately stricter than typical (~0.85-0.90)</h3>
+          <p>A tax answer states a percentage, euro amount, or article number: exactly right or actively wrong. A false cache hit serving last year's threshold costs far more than the latency of an unnecessary miss.</p>
+        </div>
+      </div>
+      <p style="margin-top:4px;">Plain <span class="code">redis:7-alpine</span>, no RediSearch — a linear cosine scan over a role's bucket is simpler and fast enough at demo scale. The <span class="code">as_of</span> key segment mirrors retrieval's temporal filter: a cached €0,23/km reiskosten answer (2023+) can never satisfy an <span class="code">as_of=2022</span> query where €0,19/km applied.</p>
+    </div>
+  </div>
+
+  <!-- 5: STEP 2 — CRAG -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Step 2 — crag_graph.py (Module 3)</span>
+      <h2>Corrective RAG control loop</h2>
+      <p>A LangGraph StateGraph over a plain TypedDict — no LangChain wrappers; every LLM call goes through the raw Anthropic SDK.</p>
+      <div class="flow" style="margin-top:8px;">
+        <div class="step">transform_query<br><small style="font-weight:400;">Haiku, decompose + HyDE</small></div>
+        <div class="arrow">→</div>
+        <div class="step">retrieve<br><small style="font-weight:400;">M2 per sub-question</small></div>
+        <div class="arrow">→</div>
+        <div class="step gold">grade<br><small style="font-weight:400;">Haiku, forced JSON</small></div>
+      </div>
+      <div class="flow" style="margin-top:14px;">
+        <div class="step" style="border-color:#2E7D4F;">relevant → generate<br><small style="font-weight:400;">Sonnet, cited answer</small></div>
+        <div class="step gold">ambiguous → rewrite<br><small style="font-weight:400;">max 1 retry</small></div>
+        <div class="step red">irrelevant / exhausted → fallback<br><small style="font-weight:400;">hard-coded refusal string</small></div>
+      </div>
+      <p style="margin-top:12px;"><strong>Why HyDE only touches dense retrieval:</strong> the drafted passage helps semantic recall, but the sparse (BM25) leg always searches the raw query — exact statute numbers and ECLI ids still match verbatim, unaffected by any HyDE drift. <strong>Why fallback is a fixed string, not an LLM composition:</strong> an LLM-composed refusal risks leaking partial, unverified content; a hard-coded string cannot.</p>
+    </div>
+  </div>
+
+  <!-- 6: STEP 2 CONTINUED — CITATION VERIFIER -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Step 2 continued — verify_citations, crag_graph.py (Module 3)</span>
+      <h2>Zero hallucination: every citation is verified</h2>
+      <div class="body-grid">
+        <div class="card">
+          <h3>Diff, don't trust</h3>
+          <p>Every inline <span class="code">[...]</span> citation in the generated answer is diffed against the set of citations actually built from the retrieved chunks (<span class="code">retrieve.format_citation</span>). Anything the model cites that retrieval never returned is flagged.</p>
+        </div>
+        <div class="card">
+          <h3>Warnings travel out-of-band</h3>
+          <p>The answer text is never rewritten — an in-band warning suffix would read as an unsupported claim to the faithfulness judge. Unverifiable citations return structurally as <span class="code">citation_warnings</span> / SSE <span class="code">unverified_citations</span>.</p>
+        </div>
+      </div>
+      <div class="card" style="margin-top:4px; border-color:#B8860B;">
+        <h3 style="color:#9C6B00;">The cache never learns a lie</h3>
+        <p>If any citation fails verification, <span class="code">cache.store</span> is skipped — a possibly-hallucinated answer can happen once, but it can never become a cached, repeatable answer served for 24 hours.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7: STEP 3 — HYBRID RETRIEVAL -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Step 3 — retrieve.py (Module 2)</span>
+      <h2>Hybrid retrieval + reranking</h2>
+      <div class="flow">
+        <div class="step">Dense (MiniLM)<br>cosine, limit 50</div>
+        <div class="arrow">＋</div>
+        <div class="step">Sparse (BM25)<br>limit 50</div>
+        <div class="arrow">→</div>
+        <div class="step gold">RRF fusion<br>top 8</div>
+        <div class="arrow">→</div>
+        <div class="step gold">Cross-encoder rerank<br>jina-reranker-v2 (multilingual)</div>
+        <div class="arrow">→</div>
+        <div class="step">Top 5 to LLM</div>
+      </div>
+      <p style="margin-top:10px;"><strong>Why RRF, not a weighted alpha blend:</strong> BM25 scores and cosine similarity live on incomparable, drifting scales — an alpha blend needs constant re-tuning to stop one leg dominating. RRF fuses on rank position instead, which is scale-free: an exact ECLI match ranked #1 by sparse and a paraphrase ranked #1 by dense both surface near the top, with no tuning knob.</p>
+      <p style="margin-top:6px;"><strong>Why this funnel, and why this reranker:</strong> first-stage retrieval optimizes recall cheaply over a wide net; the cross-encoder optimizes precision expensively over a narrow one. Rerank input was cut 20 → 8 because the CPU cross-encoder dominates cold-path latency. The original <span class="code">ms-marco-MiniLM</span> was English-trained, scoring Dutch legal text via cross-lingual leakage; <span class="code">jina-reranker-v2-base-multilingual</span> (1.11 GB) scores Dutch on its merits. Trade-off: cc-by-nc-4.0 license — fine for this demo, production needs a commercially licensed equivalent.</p>
+    </div>
+  </div>
+
+  <!-- 7: STEP 3 CONTINUED — RBAC -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Step 3 continued — rbac_filter, retrieve.py:62-71 (Module 2)</span>
+      <h2>RBAC as a pre-retrieval, structural guarantee</h2>
+      <div class="body-grid">
+        <div class="card">
+          <h3>Applied at all three legs</h3>
+          <p>The same <span class="code">Filter(classification, MatchAny(allowed))</span> is passed into the dense prefetch, the sparse prefetch, and the outer query. Qdrant applies it during HNSW graph traversal — not after candidates return.</p>
+        </div>
+        <div class="card">
+          <h3>Structurally unreachable, not filtered-out</h3>
+          <p>A restricted chunk's graph edges are never traversed for a disallowed role. There is no post-processing step to skip, disable, or bypass — for any code path through <span class="code">retrieve.py</span>.</p>
+        </div>
+      </div>
+      <div class="card" style="margin-top:4px; border-color:#B8860B;">
+        <h3 style="color:#9C6B00;">Known gap, stated plainly</h3>
+        <p><span class="code">role: str</span> is caller-supplied in this demo — every function in retrieve.py and cache.py trusts it at face value. Production must resolve role server-side from a verified JWT/session, never accept it as a request parameter. The guarantee is also application-layer only: direct access to the Qdrant/Redis ports bypasses it — localhost-only bindings here; API-key auth, Redis auth and network policy in production.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8: FOUNDATION — INGESTION -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Foundation — ingest.py, config.py (Module 1)</span>
+      <h2>Ingestion &amp; hierarchical chunking</h2>
+      <div class="body-grid">
+        <div class="card">
+          <h3>Chunking unit: 1 chunk = 1 Lid</h3>
+          <p>The smallest citable unit in Dutch tax law. The parent Artikel heading is injected into the chunk text so a chunk reads standalone <span class="code">ingest.py:70-92</span>.</p>
+        </div>
+        <div class="card">
+          <h3>Deliberately no PyYAML</h3>
+          <p>Front matter (doc_id, classification, roles_allowed, wet, ecli) is parsed with plain <span class="code">str.split(":", 1)</span> — a 3-4 line key:value block doesn't justify a dependency <span class="code">ingest.py:39-50</span>.</p>
+        </div>
+        <div class="card">
+          <h3>Payload schema</h3>
+          <p><span class="code">{doc_id, wet, artikel, lid, ecli, classification, roles_allowed, chunk_text, geldig_van, geldig_tot}</span> per point — every chunk carries a validity window (next slide).</p>
+        </div>
+        <div class="card">
+          <h3>Indexed for O(log n) filtering</h3>
+          <p>Keyword payload indexes on <span class="code">classification, roles_allowed, wet, artikel, ecli</span> — RBAC and citation filters never full-scan.</p>
+        </div>
+      </div>
+      <p style="margin-top:4px;">Case law reuses the same parser: <span class="code">## Rechtsoverweging N</span> headings chunk rulings by their own citable unit — a content convention, zero parser changes.</p>
+    </div>
+    <div class="footer-tag">config.py — PAYLOAD_INDEX_FIELDS</div>
+  </div>
+
+  <!-- 10: FOUNDATION CONTINUED — TEMPORAL VALIDITY -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Foundation continued — temporal validity (Module 1)</span>
+      <h2>Querying the law as it stood on a date</h2>
+      <div class="body-grid">
+        <div class="card">
+          <h3>Every chunk carries a validity window</h3>
+          <p>Optional <span class="code">geldig_van / geldig_tot</span> front matter, defaulted to <span class="code">0001-01-01 / 9999-12-31</span> when absent — so the filter is always two plain range conditions on a DATETIME index (O(log n)), never an IsEmpty branch.</p>
+        </div>
+        <div class="card">
+          <h3>as_of threads end-to-end</h3>
+          <p><span class="code">POST /api/ask</span> (ISO-validated, 400 on malformed) → CRAG state → retrieve → <span class="code">geldig_van ≤ as_of ≤ geldig_tot</span> filter. Cache keys carry the same <span class="code">as_of</span> segment.</p>
+        </div>
+      </div>
+      <div class="card" style="margin-top:4px;">
+        <h3>Live pair in the corpus: reiskosten €0,19 → €0,23</h3>
+        <p>Two versions of the same article coexist (<span class="code">geldig_tot: 2022-12-31</span> vs <span class="code">geldig_van: 2023-01-01</span>). A default query only ever sees €0,23/km; <span class="code">as_of=2022-06-01</span> only ever sees €0,19/km. Expired law is date-bounded, not deleted — pinned in both directions by <span class="code">test_rbac.py</span>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11: FOUNDATION CONTINUED — SCALE -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Foundation continued — scale reasoning (Module 1)</span>
+      <h2>Sizing the vector database for 20M chunks</h2>
+      <div class="metrics-row">
+        <div class="metric-card">
+          <div class="metric-num">30.7 GB</div>
+          <div class="metric-label">fp32 dense vectors only<br>384d × 4 bytes × 20M chunks</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-num gold">7.5 GB</div>
+          <div class="metric-label">int8 scalar quantized<br>QUANTIZATION_QUANTILE=0.99, always_ram=True</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-num">m=32</div>
+          <div class="metric-label">HNSW build width<br>ef_construct=200, hnsw_ef=128 search-time</div>
+        </div>
+      </div>
+      <p style="margin-top:6px;">Query-time <span class="code">oversampling=2.0, rescore=True</span> pulls 2× candidates from the cheap int8 index and rescores against full-precision vectors — recovering recall lost to quantization at a fraction of the memory cost. Every parameter above is tuned for recall over raw QPS: for legal documents, a missed citation is worse than a slower nightly re-index.</p>
+    </div>
+  </div>
+
+  <!-- 10: GOVERNANCE — EVAL GATE -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Governance — eval.py, .github/workflows/eval.yml (Module 4)</span>
+      <h2>CI evaluation gate</h2>
+      <table class="spec">
+        <tr><th>Metric</th><th>Gate</th><th>Why this threshold</th></tr>
+        <tr><td>Faithfulness</td><td>≥ 0.80</td><td>Strict — a hallucinated tax figure is the single worst failure mode this system can produce.</td></tr>
+        <tr><td>Contextual precision</td><td>≥ 0.70</td><td>Looser — a slightly noisy but still-correct context set is recoverable; a hallucination is not.</td></tr>
+      </table>
+      <p style="margin-top:10px;"><strong>Two gates in sequence.</strong> First a deterministic RBAC leak test (<span class="code">test_rbac.py</span>): helpdesk never retrieves a confidential/fiod_secret chunk, unknown roles raise, the temporal filter excludes expired law — fails the build before the LLM-judged gate spends anything. Then the judged gate: a <strong>15-item golden set</strong> with per-role slices — one helpdesk item against a FIOD-only question must return the fallback refusal verbatim, proving RBAC end-to-end, not just retrieval quality.</p>
+      <p>Grading runs on a custom <span class="code">AnthropicJudge</span> (DeepEvalBaseLLM wrapper, ~20 lines) using Haiku — chosen over Ragas specifically to avoid pulling in langchain / datasets / langchain_openai. Wired as a required check before any deploy job.</p>
+    </div>
+  </div>
+
+  <!-- 11: TTFT BUDGET -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Performance</span>
+      <h2>Time-to-first-token budget — target &lt;1.5s</h2>
+      <div class="chart-wrap">
+        <div class="ttft-chart">
+          <div class="ttft-row">
+            <div class="ttft-label">Cache lookup</div>
+            <div class="ttft-track"><div class="ttft-bar" style="left:2.7%;width:4%;"></div></div>
+            <div class="ttft-range">20–50ms</div>
+          </div>
+          <div class="ttft-row">
+            <div class="ttft-label">Query embed</div>
+            <div class="ttft-track"><div class="ttft-bar" style="left:4%;width:4%;"></div></div>
+            <div class="ttft-range">30–60ms</div>
+          </div>
+          <div class="ttft-row">
+            <div class="ttft-label">Qdrant hybrid query</div>
+            <div class="ttft-track"><div class="ttft-bar" style="left:4%;width:6.7%;"></div></div>
+            <div class="ttft-range">30–80ms</div>
+          </div>
+          <div class="ttft-row">
+            <div class="ttft-label">Cross-encoder rerank</div>
+            <div class="ttft-track"><div class="ttft-bar" style="left:6.7%;width:13.3%;"></div></div>
+            <div class="ttft-range">50–150ms</div>
+          </div>
+          <div class="ttft-row">
+            <div class="ttft-label">CRAG grade (Haiku)</div>
+            <div class="ttft-track"><div class="ttft-bar" style="left:40%;width:26.7%;"></div></div>
+            <div class="ttft-range">300–500ms</div>
+          </div>
+          <div class="ttft-row">
+            <div class="ttft-label">Generate TTFT (Sonnet)</div>
+            <div class="ttft-track"><div class="ttft-bar" style="left:53.3%;width:40%;"></div></div>
+            <div class="ttft-range">400–700ms</div>
+          </div>
+          <div class="ttft-axis">
+            <div class="ttft-axis-ticks"><span>0</span><span>150</span><span>300</span><span>450</span><span>600</span><span>750ms</span></div>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:4px;">Cache hit skips embed / Qdrant / rerank / grade entirely, returning in the 20-50ms row alone. For novel questions, the CRAG grade step is the largest single non-generation cost — a blocking round trip before any token can stream.</p>
+    </div>
+  </div>
+
+  <!-- 12: ROADMAP -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Explicitly out of scope</span>
+      <h2>Production hardening roadmap</h2>
+      <ul class="clean">
+        <li><strong>Larger embedding model</strong> — swap MiniLM for intfloat/multilingual-e5-large; one line in config.py, but e5 needs manual "query:"/"passage:" prefixes MiniLM doesn't require.</li>
+        <li><strong>Real multi-tenant auth</strong> — resolve role from a verified session/JWT server-side, not a caller-supplied string, everywhere role: str appears today.</li>
+        <li><strong>Cache eviction &amp; sizing policy</strong> — beyond TTL; a real vector index (RediSearch/pgvector) once per-role buckets grow past a few thousand entries.</li>
+        <li><strong>Incremental ingestion</strong> — ingest.py currently recreates the collection from scratch on every run; no re-embed-on-update path yet.</li>
+        <li><strong>Golden-set scale</strong> — 15 items with a per-role slice proves the mechanism; production needs a materially larger set per classification tier plus a context-recall metric alongside faithfulness/precision.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 13: CLOSING -->
+  <div class="slide dark">
+    <div class="slide-content">
+      <span class="eyebrow">Key takeaways</span>
+      <h1 style="font-size:clamp(24px,3.4vw,40px);">Every parameter has a receipt</h1>
+      <ul class="clean" style="margin-top:12px;">
+        <li>Recall is favored over raw latency throughout — HNSW build, oversampling, cache threshold — because a missed or wrong citation costs more than a slower response.</li>
+        <li>RBAC and temporal validity are both enforced structurally — in the retrieval query and the cache key — not as application-layer afterthoughts; and the cache never stores an answer whose citations failed verification.</li>
+        <li>The one open gap — caller-supplied role — is named explicitly, with the production fix already specified.</li>
+        <li>All four modules, every threshold, one file: config.py.</li>
+      </ul>
+    </div>
+    <div class="title-meta"><span>Questions</span><span>Enterprise RAG Architecture Review</span></div>
+  </div>
+
+</div><!-- /.slide-deck -->
+
+<div class="nav-controls">
+  <button class="nav-btn" onclick="prevSlide()">←</button>
+  <span class="slide-counter"><span id="current">1</span> / <span id="total">13</span></span>
+  <button class="nav-btn" onclick="nextSlide()">→</button>
+  <button class="notes-btn" onclick="toggleNotes()" title="Toggle speaker notes (N)">N</button>
+</div>
+
+<div class="notes-panel" id="notesPanel">
+  <div class="notes-label">Speaker notes — full script in slides/speaker-notes.md</div>
+  <div id="notesText"></div>
+</div>
+
+<script>
+let current = 1;
+const slideEls = document.querySelectorAll('.slide');
+const total = slideEls.length;
+document.getElementById('total').textContent = total;
+
+const notesArr = [
+"Good afternoon. Today I'll walk you through how I approached the architecture for an enterprise RAG system built for Dutch tax law. Every citation this system produces has to be defensible, and every number it states has to be exactly right, because in tax advice there's no such thing as \"approximately correct.\" So this isn't a \"look what it can do\" pitch. It's \"here is why every knob is set where it's set,\" and we'll walk it top-down, the way a live query actually moves through the system.",
+"Here's the shape of the next twenty minutes. We start with the system diagram so you have the map. Then we trace a live query top-down: cache check, the corrective control loop and the citation verifier that sits behind it, hybrid retrieval and its RBAC guarantee, then the ingestion foundation and the temporal model everything else depends on. We close on governance, the performance budget, and, just as important, what's deliberately not built yet, because knowing the edges of a demo matters as much as knowing what's inside it.",
+"This is the whole system on one slide, and we're going to walk it top-down. demo.py is the orchestrator, five CLI scenarios that exercise every path. Alongside it there's a small FastAPI web UI, app.py, serving the exact same pipeline with streaming answers and a per-answer pipeline trace, so in the live demo you can watch cache hits, grade decisions and RBAC filtering happen instead of taking them on faith. A live query hits cache.py first for a role-scoped semantic hit. On a miss it goes to crag_graph.py, the LangGraph correction loop and the only place that talks to the raw Anthropic SDK. There's no LangChain wrapper in between. crag_graph.py calls retrieve.py for hybrid dense and sparse search against Qdrant, with RBAC baked into the query itself. Underneath all of it sits the foundation: ingest.py, which built that Qdrant collection once from markdown source files. One detail worth flagging now, because it comes up throughout the deck: every constant you'll hear (thresholds, model choices, HNSW parameters) lives in exactly one file, config.py.",
+"Cache is scoped by role at the key level, not as an afterthought. The keys are literally cache:{lang}:{role}:{as_of_seg}:..., so RBAC is enforced at the cache layer exactly the way it's enforced at retrieval, and the same is true for time: an answer cached under today's rules can never be served for a historical as_of date. Concretely, the reiskosten rate went from 0,19 to 0,23 euro per kilometer in 2023. A cached 0,23 answer must never come back for a question about June 2022, and the as_of segment in the key makes that structurally impossible rather than something we remember to check. Two paths: an exact sha1-of-normalized-query hit for verbatim repeats, and a semantic path that scans cached embeddings within that role's bucket only. The threshold is 0.97 cosine, deliberately stricter than a typical FAQ-bot threshold of 0.85 to 0.90. The reasoning: a tax answer states a number, a percentage, a euro amount, an article reference, and there's no \"close enough\" for a number. A false cache hit that serves last year's threshold costs far more in audit exposure than the latency of one unnecessary fresh pipeline run.",
+"On a cache miss, this is the agentic layer. transform_query, on Haiku, decomposes a possibly multi-part question and optionally drafts a HyDE passage. That passage only touches the dense leg of retrieval; the sparse BM25 leg always searches the raw query, so exact statute numbers and ECLI identifiers still match verbatim. Retrieve then calls module 2's hybrid search per sub-question, covered two slides from now. Grade, also Haiku, uses a forced tool_use call so the output is guaranteed JSON, and classifies the context as relevant, ambiguous, or irrelevant. Routing: relevant goes straight to generate on Sonnet, which answers only from the provided context with inline citations. Ambiguous triggers exactly one rewrite-and-retry, capped, not unbounded. Irrelevant, or a retry that's already been exhausted, goes to fallback, which always returns a fixed, hard-coded refusal string: \"cannot answer from available documents, refer to a human tax expert.\" That's deliberate. An LLM-composed refusal risks leaking partial, unverified content. A fixed string can't.",
+"Generation is constrained to the retrieved context, but constrained is not the same as verified, so there's a mechanical check on top. After generation, verify_citations takes every inline bracket citation in the answer and diffs it against the set of citations actually built from the retrieved chunks. If the model cites something retrieval never returned, that citation gets flagged. Two design choices matter here. First, we never edit the answer text itself. Appending a warning inside the answer would read as an unsupported claim to the faithfulness judge in eval, so warnings travel out-of-band, as a separate citation_warnings field, and as unverified_citations in the streaming response. Second, and this is the part I care most about: if any citation fails verification, the answer is not stored in the cache. The cache only ever learns answers whose citations all check out. A hallucination might still happen once, but it can never become a cached, repeatable hallucination served for 24 hours.",
+"This is what crag_graph.py's retrieve step actually calls. hybrid_search issues one query_points call with two prefetch legs (dense multilingual MiniLM on cosine, and sparse BM25), each pulling 50 candidates, fused with RRF. We use RRF instead of a weighted alpha blend because BM25 scores and cosine similarity aren't on comparable scales. One is an unbounded term-frequency score, the other lives between minus one and one, and that gap drifts as the corpus grows or the embedding model changes. RRF fuses purely on rank position instead, which is scale-free by construction: an exact ECLI number that sparse search ranks first, and a paraphrased question that dense search ranks first, both land near the top of the fused list without any tuning at all. The fused top 8 then goes through a cross-encoder reranker down to the 5 chunks that actually reach the LLM. That funnel shape is deliberate: first-stage retrieval buys recall cheaply over a wide net, the cross-encoder buys precision expensively over a narrow one. We originally reranked 20 candidates and cut it to 8, because the CPU cross-encoder was the dominant cost on a cold query and the extra candidates weren't changing the top 5. The reranker itself also changed along the way: the first pick was ms-marco-MiniLM, which is trained on English, so it scored Dutch legal text through cross-lingual leakage rather than on its merits. It's now jina-reranker-v2-base-multilingual, which actually understands Dutch and fits the demo's model budget at about 1.1 gigabytes. One honest caveat: its license is non-commercial, fine for this assessment, but production needs a commercially licensed equivalent.",
+"This is the slide I want to spend real time on, because it's the difference between \"we filter by role\" and \"the role can't be bypassed.\" The same filter object goes into the dense prefetch, the sparse prefetch, and the outer fused query. Qdrant applies payload filters during graph traversal, not as a post-filter on returned candidates. That means a restricted chunk's edges are structurally never walked for a disallowed role. There's no application code path that could accidentally skip that check, because the check isn't a step you could skip. It's baked into how the graph is traversed. That's demonstrated live in scenario 3: same fraud-investigation query, helpdesk role gets zero hits, fiod_investigator gets real hits. But I want to be direct about this: role itself is a plain string argument passed in by the caller in this demo. That's a known, named gap, not something we're hiding. In production, role has to come from a verified JWT or session lookup server-side. One more boundary worth naming: this is an application-layer guarantee. Anyone who can reach the Qdrant or Redis port directly is outside it. In this demo that boundary is localhost-only port bindings; in production it's API-key auth on Qdrant, a Redis password, and network policy that never exposes either port publicly.",
+"Everything we just walked through (retrieval, RBAC, the whole live path) rests on this. The first decision was what counts as a chunk. We chose one Lid, the smallest thing a tax lawyer would ever cite, and we inject the parent Artikel heading into the chunk text itself, so a chunk is self-describing even out of context. Second, front matter parsing. You'll notice we didn't reach for PyYAML. The front matter block is three or four key:value lines (doc_id, classification, roles_allowed, wet, ecli), and a plain str.split on the colon handles that completely. Third, the payload schema is deliberately flat and small, and every field that RBAC or citation lookups filter on has a keyword index, so those filters are O(log n), not a full collection scan. Two additions to that foundation. Court rulings use the same parser with different headings, Rechtsoverweging instead of Artikel, so case law gets chunked by its own natural citable unit through a pure content convention, zero parser changes. And every chunk carries a validity window, geldig_van and geldig_tot, which sets up the temporal story on the next slide.",
+"This slide exists because tax law has a fourth dimension: a question is only answerable relative to a date. An auditor working a 2022 case needs the 2022 rules, and the current rules are actively wrong for them. So every chunk carries a validity window. When front matter doesn't specify one, ingest defaults it to year 1 through year 9999, which means the retrieval filter is always the same two indexed range conditions, geldig_van at or before as_of, geldig_tot at or after it, with no special empty-field branch. The as_of date threads the whole way through: it arrives on the API request, gets validated as a real ISO date with a 400 on anything malformed, flows through the CRAG state into retrieval, and scopes the cache key. The corpus carries a live example: the commuting allowance was 0,19 euro per kilometer through 2022 and 0,23 from 2023. Ask today and you only ever see 0,23. Ask with as_of June 2022 and you only ever see 0,19. The expired article isn't deleted, it's date-bounded, and the test suite pins both directions.",
+"Here's why this matters at scale. A single dense vector is 384 dimensions at 4 bytes, so 1536 bytes per chunk. At 20 million chunks, that's 30.7 gigabytes for dense vectors alone, before HNSW graph overhead or the sparse index even enters the picture. Scalar int8 quantization cuts that to about 7.5 gigabytes, small enough to pin entirely in RAM even on a mid-size node, while the original fp32 vectors stay on disk for rescoring. Query time, we oversample 2x from the cheap index and rescore the top candidates against full precision, which recovers most of the recall we'd otherwise lose to quantization. The HNSW build itself, m=32 and ef_construct=200, is deliberately recall-heavy. For legal documents a missed citation is a worse failure than a slower nightly re-index job.",
+"Stepping back from the live request path: governance is two gates in sequence, a cheap deterministic one and an expensive judged one. First, test_rbac.py runs in CI right after ingestion: helpdesk must never retrieve a confidential or FIOD chunk, an unknown role must raise instead of silently returning everything, and the temporal filter must exclude expired law. That's a fast access-control regression that fails the build before we spend anything on LLM judging. Then the eval gate: a 15-item golden set through DeepEval's FaithfulnessMetric and ContextualPrecisionMetric. Faithfulness has to clear 0.8. That's strict, because a hallucinated tax figure is the worst thing this system can output. Context precision only needs 0.7, looser, because a slightly noisy but still-correct retrieval set is recoverable in a way a hallucination is not. The golden set also slices by role: one item asks a FIOD-only question as helpdesk and the expected answer is the fallback refusal, verbatim. So the eval proves the RBAC behavior end to end, not just retrieval quality. The grading itself runs through a custom, roughly twenty-line AnthropicJudge wrapper using Haiku, chosen deliberately over Ragas so we don't pull in langchain, datasets, and langchain_openai for what's fundamentally a small wrapper. This is wired into GitHub Actions as a required check. Nothing deploys if either gate fails.",
+"This is the latency budget end to end, warm caches and warm models. Cache lookup is 20 to 50 milliseconds. Query embedding, dense and sparse, is another 30 to 60. The Qdrant hybrid query with RBAC applied in-graph is 30 to 80. Cross-encoder rerank from 8 down to 5 candidates is 50 to 150. The CRAG grade call on Haiku is the biggest single blocking cost outside generation (300 to 500 milliseconds) because it's a full round trip that has to complete before anything can stream. Time to first generation token on Sonnet is another 400 to 700. Total to first token is roughly 0.9 to 1.5 seconds on a cold path, and a cache hit shortcuts the entire thing to that first 20-to-50-millisecond row. If this budget gets missed in practice, collapsing grade and decompose into fewer, cheaper Haiku calls is the first lever to pull.",
+"I want this slide to exist on purpose, not as a footnote. Five things are explicitly not built, and I'd rather you hear them from me than discover them in a security review. One: the embedding model is MiniLM, not the larger e5-large. That's a one-line config change, but e5 needs explicit query/passage prefixing on the text that MiniLM doesn't, so it's not a drop-in swap. Two, and this is the one that matters most: role is a caller-supplied string everywhere in this demo. Production needs it resolved server-side from a real identity. Three: the cache has no eviction or sizing policy beyond TTL. That's fine at demo scale, not fine once a role's bucket grows past a few thousand entries, at which point it needs a real vector index. Four: ingestion recreates the whole collection from scratch every run. There's no incremental re-embed path for corpus updates yet. Five: the golden set is 15 items with a thin per-role slice. That proves the mechanism, but a production gate needs a materially larger set per classification tier and a context-recall metric next to faithfulness and precision. None of these are hidden; they're the honest next-sprint list.",
+"Pulling it together: the thread running through every module is the same trade-off, made consciously each time. Recall wins over raw latency, because in this domain a missed citation or a wrong number is a worse failure than an extra hundred milliseconds. RBAC isn't a filter bolted on top. It's structural, at the graph traversal level in retrieval and at the key level in cache, and time gets the same structural treatment through the validity-window filter and the as_of cache segment. On top of that, the cache never stores an answer whose citations failed verification, so a one-off hallucination can't become a repeatable one. Where there is a real gap, the caller-supplied role, we've named it plainly rather than let it hide, with the production fix already specified. Every threshold you heard today lives in exactly one file. That's the architecture. Happy to go deeper into any module. Questions?"
+];
+
+function showSlide(n){
+  if(n<1) n=1;
+  if(n>total) n=total;
+  current=n;
+  slideEls.forEach((s,i)=> s.classList.toggle('active', i===n-1));
+  document.getElementById('current').textContent = n;
+  document.getElementById('progressBar').style.width = (n/total*100)+'%';
+  document.getElementById('notesText').textContent = notesArr[n-1] || '(no notes)';
+}
+
+function nextSlide(){ showSlide(current+1); }
+function prevSlide(){ showSlide(current-1); }
+function toggleNotes(){ document.getElementById('notesPanel').classList.toggle('open'); }
+
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='ArrowRight' || e.key===' '){ e.preventDefault(); nextSlide(); }
+  if(e.key==='ArrowLeft'){ e.preventDefault(); prevSlide(); }
+  if(e.key==='n' || e.key==='N'){ toggleNotes(); }
+});
+
+document.addEventListener('click', (e)=>{
+  if(!e.target.closest('.nav-controls') && !e.target.closest('.notes-panel')) nextSlide();
+});
+
+showSlide(1);
+</script>
