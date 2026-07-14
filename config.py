@@ -23,8 +23,10 @@ CORPUS_DIR = REPO_ROOT / "corpus"
 GOLDEN_SET_PATH = REPO_ROOT / "golden_set.json"
 
 # --- infra -----------------------------------------------------------------
-QDRANT_URL = os.environ.get("QDRANT_URL", "http://localhost:6333")
-REDIS_HOST = os.environ.get("REDIS_HOST", "localhost")
+# 127.0.0.1, NOT localhost: on Windows, `localhost` resolves ::1 (IPv6) first and stalls
+# ~2s per connection before falling back to IPv4 — measured 2,070ms vs 13ms per Qdrant call.
+QDRANT_URL = os.environ.get("QDRANT_URL", "http://127.0.0.1:6333")
+REDIS_HOST = os.environ.get("REDIS_HOST", "127.0.0.1")
 REDIS_PORT = int(os.environ.get("REDIS_PORT", "6379"))
 COLLECTION_NAME = "tax_authority_kb"
 

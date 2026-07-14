@@ -52,7 +52,9 @@ answer: cache hit/miss + cosine score, the CRAG relevance grade, rewrite count,
 per-stage latencies, and the retrieved chunks with their `classification` — so
 you can watch RBAC and Corrective-RAG work rather than take them on faith. Ask
 the same question twice to see the cache turn a multi-second cold answer into a
-~60 ms cache hit.
+~10 ms cache hit (measured; see the "Measured on this demo" table in
+[ARCHITECTURE.md](ARCHITECTURE.md) for the full cold-path breakdown vs. the
+1.5s production TTFT budget).
 
 Needs the same `ANTHROPIC_API_KEY`/`OPENROUTER_API_KEY` and running containers
 as `demo.py`, and `python ingest.py` must have populated Qdrant first. It's a
@@ -105,3 +107,7 @@ ARCHITECTURE.md         full 4-module design writeup, cross-referenced to code
 - Pinned dependencies were verified to install and import cleanly on
   Python 3.14 (`requirements.txt`); if a wheel is ever unavailable for your
   Python version, fall back to `py -3.12 -m venv .venv`.
+- Service defaults use `127.0.0.1`, not `localhost`: on Windows,
+  `localhost` resolves IPv6 `::1` first and stalls ~2s per connection
+  before falling back to IPv4 (measured 2,070ms vs 13ms per Qdrant call).
+  Override with `QDRANT_URL`/`REDIS_HOST` env vars if needed.

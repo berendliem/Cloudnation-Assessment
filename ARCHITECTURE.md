@@ -140,6 +140,15 @@ license is `cc-by-nc-4.0` (non-commercial) — fine for this assessment demo,
 but production would need a commercially-licensed multilingual
 cross-encoder (or a paid license) instead.
 
+**Dense embedder — same scrutiny, different verdict.** The dense model
+(`paraphrase-multilingual-MiniLM-L12-v2`, `config.py#DENSE_MODEL`) does
+**not** share the old reranker's English-only flaw — it is genuinely
+multilingual and scores Dutch on its merits. Its real trade-off is size:
+a 384-d paraphrase-tier model, kept deliberately for demo speed/memory.
+The production swap is `bge-m3`/`multilingual-e5-large` (1024-d), which
+multiplies Module 1's sizing math ×2.67: ≈81.9 GB fp32 / ≈20.5 GB int8 at
+20M chunks (see "Production hardening" below).
+
 **RBAC as a pre-retrieval filter (`retrieve.py#rbac_filter`,
 `retrieve.py:63-83`).** The same `Filter(must=[FieldCondition("classification", MatchAny(allowed))])` built from `config.RBAC_MAP` is passed into the dense
 prefetch, the sparse prefetch, *and* the outer `query_points` call
@@ -158,7 +167,9 @@ port bindings in `docker-compose.yml`; in production it's Qdrant API-key
 auth / Redis `requirepass` plus network policy (no public exposure of
 either port). Demo scenario 3 (`demo.py#scenario_3_rbac_block`) proves the
 application-layer guarantee with the same FIOD-fraud query under two roles:
-`helpdesk` → 0 hits, `fiod_investigator` → hits.
+`helpdesk` → 0 hits, `fiod_investigator` → hits. If physical isolation is
+required, migration is a collection split per security tier, not a
+redesign — filter logic stays identical.
 
 **`role` is caller-supplied in this demo — this is a known gap, not an
 oversight.** Every function in `retrieve.py` and `cache.py` takes `role: str` as a plain argument trusted at face value; `demo.py` and `eval.py`
@@ -307,6 +318,35 @@ traffic; for novel questions, the grade step is the biggest single
 non-generation cost because it's a blocking round trip before any tokens
 can stream — collapsing grade+decompose into fewer, cheaper Haiku calls is
 the first place to optimize if the budget is missed in practice.
+
+### Measured on this demo (2026-07-13, warm models, CPU-only ONNX, OpenRouter routing)
+
+| Stage                                        | Measured           | Budget       |
+| -------------------------------------------- | ------------------ | ------------ |
+| Cache hit — full answer served               | **10 ms**          | 20–50 ms     |
+| Query embed (dense, warm median of 5)        | 79 ms              | 30–60 ms     |
+| Qdrant hybrid query (prefetch×2 + RRF + RBAC)| 128 ms             | 30–80 ms     |
+| Cross-encoder rerank, 8 candidates (CPU)     | ~2,000 ms          | 50–150 ms    |
+| CRAG grade (Haiku via OpenRouter)            | ~2,900 ms          | 300–500 ms   |
+| First generation token (Sonnet via OpenRouter)| ~2,400 ms         | 400–700 ms   |
+| **Cache-miss TTFT end-to-end (3 runs)**      | **10.9–12.8 s**    | **<1.5 s**   |
+
+The gap is infrastructure, not architecture: the reranker runs CPU-only
+ONNX here (production: GPU, 50–150 ms), and every LLM call crosses the
+OpenRouter proxy (production: direct, colocated API). The cheap stages —
+cache, embed, hybrid query with RBAC in-graph — all land at or near
+budget. Measuring also uncovered a hidden flat **+2 s per service
+connection**: Windows resolves `localhost` to IPv6 `::1` first and stalls
+before falling back to IPv4 (measured 2,070 ms vs 13 ms per Qdrant call) —
+fixed by defaulting `QDRANT_URL`/`REDIS_HOST` to `127.0.0.1` in
+`config.py`.
+
+**The CRAG retry path intentionally exceeds the TTFT budget.** When the
+grader returns `ambiguous`, the rewrite→retrieve→grade retry roughly
+doubles pre-generation latency — for accuracy-critical queries,
+correctness wins over the budget, and the user sees it as a status update
+(grade + rewrite count in the SSE trace panel before tokens stream), never
+as unexplained silence.
 
 ## Production hardening not built into this demo (explicitly out of scope)
 
