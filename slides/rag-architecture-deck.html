@@ -2,21 +2,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
 :root{
-  --navy:#0B1F3A;
-  --navy-2:#14315C;
-  --gold:#C9A961;
-  --bg:#F7F7F4;
-  --text:#1A1A1A;
-  --muted:#5B6472;
-  --border:#E1E1DC;
+  /* Cloud Nation brand palette */
+  --navy:#15295A;        /* Blue Zodiac */
+  --navy-2:#24457F;      /* mid blue */
+  --gold:#1FB6FF;        /* Dodger Blue — primary accent */
+  --accent-ink:#0E6C9E;  /* deep Dodger — accent text legible on light grounds */
+  --bg:#FFFFFF;
+  --text:#141B2B;
+  --muted:#51607A;
+  --border:#E1E8F2;
   --white:#FFFFFF;
+  --panel:#F3F7FC;       /* blue-tinted neutral */
+  --font-head:'Epilogue','Segoe UI',system-ui,-apple-system,sans-serif;
+  --font-body:'Avenir','Avenir Next','Segoe UI',Inter,system-ui,-apple-system,sans-serif;
 }
+/* Deck deliberately commits to one light look (projector-facing) with its own dark section slides. */
 @media (prefers-color-scheme: dark){
-  :root{ --bg:#F7F7F4; --text:#1A1A1A; }
+  :root{ --bg:#FFFFFF; --text:#141B2B; }
 }
 *{ margin:0; padding:0; box-sizing:border-box; }
 body{
-  font-family:'Segoe UI', Inter, -apple-system, sans-serif;
+  font-family:var(--font-body);
   background: var(--navy);
   color: var(--text);
   overflow:hidden;
@@ -47,12 +53,13 @@ body{
 .slide.dark .kicker{ color:rgba(255,255,255,.6); }
 
 .eyebrow{
+  font-family:var(--font-head);
   font-size:13px; letter-spacing:2.5px; text-transform:uppercase;
-  color:var(--gold); font-weight:600;
+  color:var(--accent-ink); font-weight:700;
 }
-h1{ font-size:clamp(28px,4.2vw,52px); font-weight:700; line-height:1.15; color:var(--navy); }
+h1{ font-family:var(--font-head); font-size:clamp(28px,4.2vw,52px); font-weight:800; line-height:1.13; color:var(--navy); text-wrap:balance; }
 .slide.dark h1{ color:#fff; }
-h2{ font-size:clamp(20px,2.6vw,30px); font-weight:700; color:var(--navy); border-bottom:3px solid var(--gold); padding-bottom:10px; margin-bottom:6px; display:inline-block; }
+h2{ font-family:var(--font-head); font-size:clamp(20px,2.6vw,30px); font-weight:800; color:var(--navy); border-bottom:3px solid var(--gold); padding-bottom:10px; margin-bottom:6px; display:inline-block; text-wrap:balance; }
 .slide.dark h2{ color:#fff; }
 p{ font-size:clamp(14px,1.3vw,17px); color:var(--muted); line-height:1.55; }
 .slide.dark p{ color:rgba(255,255,255,.75); }
@@ -70,19 +77,20 @@ p{ font-size:clamp(14px,1.3vw,17px); color:var(--muted); line-height:1.55; }
 .card h3{ font-size:15px; color:var(--navy); margin-bottom:6px; font-weight:700; }
 .slide.dark .card h3{ color:var(--gold); }
 .card p{ font-size:13.5px; }
-.code{ font-family:'Consolas','SF Mono',monospace; font-size:12px; color:var(--navy-2); background:#EEEEE8; padding:2px 6px; border-radius:4px; }
+.code{ font-family:'Consolas','SF Mono',monospace; font-size:12px; color:var(--navy-2); background:var(--panel); padding:2px 6px; border-radius:4px; }
 .slide.dark .code{ background:rgba(255,255,255,.12); color:var(--gold); }
 
 ul.clean{ list-style:none; display:flex; flex-direction:column; gap:10px; }
 ul.clean li{ font-size:14.5px; color:var(--text); padding-left:18px; position:relative; }
 .slide.dark ul.clean li{ color:rgba(255,255,255,.85); }
-ul.clean li::before{ content:'—'; position:absolute; left:0; color:var(--gold); font-weight:700; }
+ul.clean li::before{ content:'—'; position:absolute; left:0; color:var(--accent-ink); font-weight:700; }
+.slide.dark ul.clean li::before{ color:var(--gold); }
 
 /* metric cards */
 .metrics-row{ display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
 .metric-card{ background:var(--white); border:1px solid var(--border); border-radius:10px; padding:22px; text-align:center; }
-.metric-num{ font-size:clamp(28px,4vw,44px); font-weight:800; color:var(--navy); }
-.metric-num.gold{ color:#9C7A2E; }
+.metric-num{ font-family:var(--font-head); font-size:clamp(28px,4vw,44px); font-weight:800; color:var(--navy); }
+.metric-num.gold{ color:var(--accent-ink); }
 .metric-label{ font-size:12.5px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:4px; }
 
 /* diagram boxes (color-coded per reference diagram) */
@@ -100,6 +108,18 @@ ul.clean li::before{ content:'—'; position:absolute; left:0; color:var(--gold)
 .d-cols{ display:flex; gap:26px; justify-content:center; align-items:flex-start; width:100%; }
 .d-col{ display:flex; flex-direction:column; align-items:center; gap:5px; flex:1; max-width:230px; }
 .d-col-label{ font-size:10px; color:var(--muted); text-align:center; line-height:1.3; }
+/* three-way branch bus under demo.py */
+.d-bus{ position:relative; width:78%; height:16px; margin:2px auto 0; }
+.d-bus::before{ content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--navy-2); }
+.d-bus span{ position:absolute; top:0; width:2px; height:16px; background:var(--navy-2); }
+.d-bus span:nth-child(1){ left:12%; } .d-bus span:nth-child(2){ left:50%; } .d-bus span:nth-child(3){ left:88%; }
+
+/* Cloud Nation brand lockup */
+.brand-lockup{ display:flex; align-items:center; gap:13px; }
+.brand-lockup svg{ width:50px; height:31px; flex:none; }
+.brand-name{ font-family:var(--font-head); line-height:1; }
+.brand-name .big{ display:block; font-size:17px; font-weight:800; letter-spacing:1.5px; color:#fff; }
+.brand-name .tag{ display:block; font-size:11px; font-weight:600; letter-spacing:.4px; color:var(--gold); margin-top:4px; }
 
 /* flow */
 .flow{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:center; }
@@ -112,13 +132,13 @@ ul.clean li::before{ content:'—'; position:absolute; left:0; color:var(--gold)
 table.spec{ width:100%; border-collapse:collapse; font-size:13px; }
 table.spec th{ text-align:left; color:var(--white); background:var(--navy); padding:8px 10px; font-size:12px; text-transform:uppercase; letter-spacing:.5px; }
 table.spec td{ padding:8px 10px; border-bottom:1px solid var(--border); color:var(--text); }
-table.spec tr:nth-child(even) td{ background:#F1F1EC; }
+table.spec tr:nth-child(even) td{ background:var(--panel); }
 
 /* TTFT bar chart — self-contained, no external chart library */
 .ttft-chart{ display:flex; flex-direction:column; gap:11px; width:100%; }
 .ttft-row{ display:grid; grid-template-columns:150px 1fr 84px; align-items:center; gap:14px; }
 .ttft-label{ font-size:12.5px; font-weight:700; color:var(--navy); text-align:right; }
-.ttft-track{ position:relative; height:22px; background:#ECECE6; border-radius:5px; }
+.ttft-track{ position:relative; height:22px; background:var(--panel); border-radius:5px; }
 .ttft-track::before{
   content:''; position:absolute; inset:0;
   background-image:repeating-linear-gradient(to right, var(--border) 0, var(--border) 1px, transparent 1px, transparent 20%);
@@ -168,11 +188,19 @@ table.spec tr:nth-child(even) td{ background:#F1F1EC; }
   <!-- 1: TITLE -->
   <div class="slide dark active">
     <div class="title-wrap">
+      <div class="brand-lockup" style="margin-bottom:10px;">
+        <svg viewBox="0 0 64 40" aria-label="Cloud Nation logo">
+          <path d="M31 7 A13 13 0 1 0 31 33" fill="none" stroke="#1FB6FF" stroke-width="8"/>
+          <polygon points="39,8 59,8 39,32" fill="#1FB6FF"/>
+          <polygon points="43,32 63,32 63,12" fill="#1FB6FF"/>
+        </svg>
+        <span class="brand-name"><span class="big">CLOUD NATION</span><span class="tag">an IG&amp;H company</span></span>
+      </div>
       <span class="eyebrow">Technical Architecture Review</span>
       <h1>Enterprise RAG for the<br>Dutch Tax Authority</h1>
-      <p class="subtitle">A Corrective-RAG system built on four modules — hierarchical ingestion, hybrid retrieval, agentic correction, and operational guardrails — with every design parameter traced back to a documented trade-off.</p>
+      <p class="subtitle">A Corrective-RAG system built on four modules — hierarchical ingestion, hybrid retrieval, agentic correction, and operational guardrails — with every design parameter traced back to a documented trade-off, and every blocker traced to a root cause.</p>
     </div>
-    <div class="title-meta"><span>Cloudnation Assessment</span><span>Architecture Deep-Dive · 15 sections</span></div>
+    <div class="title-meta"><span>Cloud Nation Assessment · an IG&amp;H company</span><span>Architecture Deep-Dive &amp; Engineering Log</span></div>
   </div>
 
   <!-- 2: AGENDA -->
@@ -194,7 +222,8 @@ table.spec tr:nth-child(even) td{ background:#F1F1EC; }
           <li>Foundation continued — temporal validity (as_of)</li>
           <li>Foundation continued — vector database scale reasoning</li>
           <li>Governance — RBAC leak test + CI evaluation gate</li>
-          <li>Performance — TTFT budget</li>
+          <li>Performance — TTFT budget vs measured</li>
+          <li>Engineering log — blockers &amp; fixes</li>
           <li>Production hardening roadmap</li>
           <li>Key takeaways</li>
           <li>Live demo — twelve scenarios</li>
@@ -211,23 +240,23 @@ table.spec tr:nth-child(even) td{ background:#F1F1EC; }
       <h1 style="font-size:clamp(22px,3vw,34px);">One orchestrator, four responsibilities</h1>
       <p style="max-width:640px;">The next six sections walk this diagram top-down: cache check, correction loop, retrieval — then the ingestion foundation underneath it all.</p>
       <div class="diagram">
-        <div class="d-box blue">demo.py <small>5 CLI scenarios / orchestration entrypoint</small></div>
-        <div class="d-arrow">↓</div>
+        <div class="d-box blue">demo.py <small>orchestration entrypoint · web UI (app.py) + 5 CLI scenarios</small></div>
+        <div class="d-bus"><span></span><span></span><span></span></div>
         <div class="d-cols">
           <div class="d-col">
             <div class="d-box green">cache.py <small>M4a — role-scoped semantic cache</small></div>
-            <div class="d-arrow">⋮</div>
+            <div class="d-arrow">↓</div>
             <div class="d-box red">Redis</div>
           </div>
           <div class="d-col">
             <div class="d-box orange">crag_graph.py <small>M3 — CRAG / LangGraph control loop</small></div>
-            <div class="d-col-label">← results from retrieve.py<br>raw Anthropic SDK ↓ (Sonnet/Haiku)</div>
-            <div class="d-box blue">Anthropic API</div>
+            <div class="d-col-label">↖ results from retrieve.py · raw Anthropic SDK ↓</div>
+            <div class="d-box blue">Anthropic API <small>Sonnet / Haiku</small></div>
           </div>
           <div class="d-col">
             <div class="d-box purple">retrieve.py <small>M2 — hybrid search + rerank</small></div>
             <div class="d-arrow">↓</div>
-            <div class="d-box purple">Qdrant <small>dense + sparse, RBAC filter</small></div>
+            <div class="d-box purple">Qdrant <small>dense + sparse vecs · RBAC filter</small></div>
             <div class="d-arrow">↓</div>
             <div class="d-box teal">ingest.py <small>M1 — corpus chunker</small></div>
             <div class="d-arrow">↓</div>
@@ -491,6 +520,26 @@ table.spec tr:nth-child(even) td{ background:#F1F1EC; }
     </div>
   </div>
 
+  <!-- BLOCKERS & FIXES — engineering log -->
+  <div class="slide">
+    <div class="slide-content">
+      <span class="eyebrow">Engineering log — what broke and why</span>
+      <h2>Blockers, root causes &amp; fixes</h2>
+      <div style="overflow-x:auto;">
+      <table class="spec">
+        <tr><th style="width:26%;">Symptom</th><th style="width:44%;">Root cause</th><th style="width:30%;">Fix</th></tr>
+        <tr><td>Every query ~2s slower than the stage math predicted</td><td>On Windows, <span class="code">localhost</span> resolves IPv6 <span class="code">::1</span> first and stalls before falling back to IPv4 — a flat +2s per Qdrant/Redis connection (2,070ms vs 13ms measured)</td><td>Default <span class="code">QDRANT_URL</span> / <span class="code">REDIS_HOST</span> to <span class="code">127.0.0.1</span></td></tr>
+        <tr><td>Authorized <span class="code">fiod_investigator</span> refused for a case it holds</td><td>Grader defined "relevant" as "clearly answers it" — the case file states findings but never the word "status", so sufficient context graded <span class="code">ambiguous</span> → rewrite → fallback</td><td>Widen grader: relevant = the facts are present, even if worded differently than the question</td></tr>
+        <tr><td>Model refused even after retrieval succeeded</td><td>The document's own access notice ("only for FIOD investigators") was read as applying to the current request</td><td>Generation prompt: access is enforced pre-retrieval; in-document restriction notices are metadata, never grounds to refuse</td></tr>
+        <tr><td>Same query flipped <span class="code">relevant</span> ↔ <span class="code">irrelevant</span> across runs</td><td>Judge calls (grade / decompose / rewrite) ran at the default temperature 1.0 — non-deterministic grading</td><td><span class="code">temperature=0.0</span> on forced-tool judge calls (generation left free)</td></tr>
+        <tr><td>Refusal persisted after the code was fixed</td><td>Two-layer stale state — the running server held the old module in memory, and the old refusal (citations grounded, so it passed verification) was already cached in Redis</td><td>Restart the server <em>and</em> flush the affected role's cache buckets — both are required</td></tr>
+      </table>
+      </div>
+      <p style="margin-top:6px;"><strong>Deployment rule that fell out of this:</strong> any change to <span class="code">crag_graph.py</span> or a prompt needs a process restart <em>and</em> a cache flush of the affected role buckets, or a previously cached answer masks the fix. The measured-latency table on the previous slide exists for the same reason — those numbers were verified on the demo box, not estimated.</p>
+    </div>
+    <div class="footer-tag">Every blocker traced to a root cause, then pinned by a test or a measured number.</div>
+  </div>
+
   <!-- 12: ROADMAP -->
   <div class="slide">
     <div class="slide-content">
@@ -515,10 +564,21 @@ table.spec tr:nth-child(even) td{ background:#F1F1EC; }
         <li>Recall is favored over raw latency throughout — HNSW build, oversampling, cache threshold — because a missed or wrong citation costs more than a slower response.</li>
         <li>RBAC and temporal validity are both enforced structurally — in the retrieval query and the cache key — not as application-layer afterthoughts; and the cache never stores an answer whose citations failed verification.</li>
         <li>The one open gap — caller-supplied role — is named explicitly, with the production fix already specified.</li>
+        <li>Built in the open — five blockers, each traced to a root cause and pinned by a test or a measured number, not patched at the symptom.</li>
         <li>All four modules, every threshold, one file: config.py.</li>
       </ul>
     </div>
-    <div class="title-meta"><span>Questions</span><span>Enterprise RAG Architecture Review</span></div>
+    <div class="title-meta">
+      <div class="brand-lockup">
+        <svg viewBox="0 0 64 40" aria-label="Cloud Nation logo">
+          <path d="M31 7 A13 13 0 1 0 31 33" fill="none" stroke="#1FB6FF" stroke-width="8"/>
+          <polygon points="39,8 59,8 39,32" fill="#1FB6FF"/>
+          <polygon points="43,32 63,32 63,12" fill="#1FB6FF"/>
+        </svg>
+        <span class="brand-name"><span class="big">CLOUD NATION</span><span class="tag">an IG&amp;H company</span></span>
+      </div>
+      <span style="align-self:flex-end;">Questions · Enterprise RAG Architecture Review</span>
+    </div>
   </div>
 
   <!-- 16: LIVE DEMO — SCENARIOS -->
@@ -579,6 +639,7 @@ const notesArr = [
 "Here's why this matters at scale. A single dense vector is 384 dimensions at 4 bytes, so 1536 bytes per chunk. At 20 million chunks, that's 30.7 gigabytes for dense vectors alone, before HNSW graph overhead or the sparse index even enters the picture. Scalar int8 quantization cuts that to about 7.5 gigabytes, small enough to pin entirely in RAM even on a mid-size node, while the original fp32 vectors stay on disk for rescoring. Query time, we oversample 2x from the cheap index and rescore the top candidates against full precision, which recovers most of the recall we'd otherwise lose to quantization. The HNSW build itself, m=32 and ef_construct=200, is deliberately recall-heavy. For legal documents a missed citation is a worse failure than a slower nightly re-index job.",
 "Stepping back from the live request path: governance is two gates in sequence, a cheap deterministic one and an expensive judged one. First, test_rbac.py runs in CI right after ingestion: helpdesk must never retrieve a confidential or FIOD chunk, an unknown role must raise instead of silently returning everything, and the temporal filter must exclude expired law. That's a fast access-control regression that fails the build before we spend anything on LLM judging. Then the eval gate: a 15-item golden set through DeepEval's FaithfulnessMetric and ContextualPrecisionMetric. Faithfulness has to clear 0.8. That's strict, because a hallucinated tax figure is the worst thing this system can output. Context precision only needs 0.7, looser, because a slightly noisy but still-correct retrieval set is recoverable in a way a hallucination is not. The golden set also slices by role: one item asks a FIOD-only question as helpdesk and the expected answer is the fallback refusal, verbatim. So the eval proves the RBAC behavior end to end, not just retrieval quality. The grading itself runs through a custom, roughly twenty-line AnthropicJudge wrapper using Haiku, chosen deliberately over Ragas so we don't pull in langchain, datasets, and langchain_openai for what's fundamentally a small wrapper. This is wired into GitHub Actions as a required check. Nothing deploys if either gate fails.",
 "Two columns on this slide: the production budget, and what I actually measured on this demo laptop, warm, because estimates aren't evidence. The cheap stages land inside budget: cache hit serves a full answer in 10 milliseconds, query embedding is about 80, and the Qdrant hybrid query with RBAC applied in-graph is about 130. Two stages blow the budget, and both for infrastructure reasons, not architectural ones. The cross-encoder rerank takes about two seconds here because it runs CPU-only ONNX — in production that's a GPU at 50 to 150 milliseconds. And the two LLM round trips — grade on Haiku at about 2.9 seconds, first Sonnet token at about 2.4 — cross the OpenRouter proxy here instead of a direct, colocated API. End to end, a cache-miss answer starts streaming in 11 to 13 seconds on this laptop against the 1.5-second production budget, and a cache hit is 10 milliseconds. Measuring this also caught a real bug: every service connection was silently paying a flat two seconds because Windows resolves localhost to IPv6 first — fixed by pinning 127.0.0.1. One deliberate exception to the budget: when the grader says ambiguous and the loop rewrites and retries, that path intentionally exceeds TTFT — for accuracy-critical queries correctness wins, and the user sees it as a status update in the trace, never as silence.",
+"This slide is the honest engineering log — the assessment wasn't a clean first pass, and I'd rather show the debugging than pretend it was. Five distinct blockers, each with a root cause and a fix. First, every query was mysteriously about two seconds slower than the stage math predicted; the cause was Windows resolving localhost to IPv6 first and stalling before falling back to IPv4, a flat two-second tax on every service connection, fixed by pinning 127.0.0.1. Second, an authorized FIOD investigator got refused for a case file the system had actually retrieved, because the grader defined relevant as 'clearly answers it' and the document describes findings without ever using the word 'status' — so I widened the grader to accept facts that are present even when worded differently. Third, generation still refused, because the document's own access-restriction clause was being read as applying to the current user; the fix tells the model access control is already enforced before retrieval, so those notices are metadata, not a reason to refuse. Fourth, the same query flipped between relevant and irrelevant across runs because the judge calls ran at the default temperature; pinning them to zero made grading deterministic. And fifth, the refusal survived the code fix, because two kinds of stale state were hiding it: the running server still held the old module in memory, and the old refusal had been cached in Redis — its citations were grounded, so it passed verification and got stored. That last one produced the deployment rule I now treat as non-negotiable: any prompt or graph change needs both a server restart and a cache flush of the affected role buckets, or an old cached answer will quietly mask the fix. The measured-latency table on the previous slide comes from the same discipline — verified on the box, not estimated.",
 "I want this slide to exist on purpose, not as a footnote. Five things are explicitly not built, and I'd rather you hear them from me than discover them in a security review. One: the embedding model is MiniLM, not the larger e5-large. That's a one-line config change, but e5 needs explicit query/passage prefixing on the text that MiniLM doesn't, so it's not a drop-in swap. Two, and this is the one that matters most: role is a caller-supplied string everywhere in this demo. Production needs it resolved server-side from a real identity. Three: the cache has no eviction or sizing policy beyond TTL. That's fine at demo scale, not fine once a role's bucket grows past a few thousand entries, at which point it needs a real vector index. Four: ingestion recreates the whole collection from scratch every run. There's no incremental re-embed path for corpus updates yet. Five: the golden set is 15 items with a thin per-role slice. That proves the mechanism, but a production gate needs a materially larger set per classification tier and a context-recall metric next to faithfulness and precision. None of these are hidden; they're the honest next-sprint list.",
 "Pulling it together: the thread running through every module is the same trade-off, made consciously each time. Recall wins over raw latency, because in this domain a missed citation or a wrong number is a worse failure than an extra hundred milliseconds. RBAC isn't a filter bolted on top. It's structural, at the graph traversal level in retrieval and at the key level in cache, and time gets the same structural treatment through the validity-window filter and the as_of cache segment. On top of that, the cache never stores an answer whose citations failed verification, so a one-off hallucination can't become a repeatable one. Where there is a real gap, the caller-supplied role, we've named it plainly rather than let it hide, with the production fix already specified. Every threshold you heard today lives in exactly one file. That's the architecture. Happy to go deeper into any module. Questions?",
 "This last slide is just the reference sheet for what I'm about to run live. Twelve scripted scenarios in DEMO_QUESTIONS.md, and between them they touch all four modules, not just retrieval. Scenarios 4 and 5, and 8 and 9, are each the same question asked twice under two different roles, so you see RBAC block and RBAC allow side by side rather than taking the guarantee on faith. Scenario 7 flips the as_of date to show the same query returning a different, historically correct answer. And scenario 12 is deliberately adversarial: a paraphrase of an earlier question, close enough that a looser cache threshold would call it a hit, but at 0.97 it still misses and runs the full pipeline. Let's pull up the web UI and drive a few of these now."
